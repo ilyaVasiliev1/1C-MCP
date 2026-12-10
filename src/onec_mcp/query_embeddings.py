@@ -79,6 +79,10 @@ class QueryEncoder:
         )
 
     def _dispatch(self, texts, input_type, reservation):
+        if not settings.embedding_allowed(input_type):
+            raise QueryEmbeddingUnavailable(
+                "Voyage API is disabled; no tokens reserved"
+            )
         key = digest(json_text([MODEL, DIMENSIONS, input_type, texts]).encode())
         self.db.execute("BEGIN IMMEDIATE")
         if self.remaining() < reservation:

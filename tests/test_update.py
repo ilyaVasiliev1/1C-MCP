@@ -101,7 +101,10 @@ class UpdateTests(unittest.TestCase):
             classify("unknown.xml", ET.fromstring("<Unknown/>"))[1], "unsupported"
         )
 
-    def test_document_and_query_embeddings_use_the_same_nonresetting_budget(self):
+    @patch("onec_mcp.query_embeddings.settings.embedding_allowed", return_value=True)
+    def test_document_and_query_embeddings_use_the_same_nonresetting_budget(
+        self, _allowed
+    ):
         from test_search import fixture
 
         with tempfile.TemporaryDirectory() as temp:

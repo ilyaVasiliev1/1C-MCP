@@ -18,7 +18,6 @@ from pathlib import Path
 import re
 import signal
 import sqlite3
-import sys
 import time
 
 import numpy as np
@@ -229,8 +228,6 @@ class Worker:
             else None
         )
         rss = rss_bytes()
-        if sys.platform != "darwin":
-            rss *= 1024
         result = {
             "state": state,
             "updated_at_utc": timestamp(),
