@@ -109,3 +109,24 @@ class PackageLifecycleTests(unittest.TestCase):
                 ensure_tokenizer(target)
             self.assertFalse((target / "provenance.json").exists())
             self.assertFalse((target / "tokenizer.json").exists())
+
+    def test_missing_profile_returns_a_clear_cli_error(self):
+        import subprocess, sys, json
+
+        with tempfile.TemporaryDirectory() as temp:
+            reply = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "onec_mcp",
+                    "--config",
+                    str(Path(temp) / "missing.toml"),
+                    "check",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(reply.returncode, 2)
+            self.assertFalse(json.loads(reply.stderr)["ok"])
+            self.assertNotIn("Traceback", reply.stderr)

@@ -45,19 +45,19 @@ def main(argv=None):
     )
     parser.add_argument("command", choices=COMMANDS)
     args, extra = parser.parse_known_args(argv)
-    from . import settings
-
-    if args.config:
-        path = args.config.expanduser().resolve()
-        if args.command == "init" and not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(
-                '[paths]\nworkspace="./workspace"\n\n[voyage]\nqueries_enabled=false\ndocuments_enabled=false\n',
-                encoding="utf-8",
-            )
-        os.environ["ONEC_MCP_CONFIG"] = str(path)
-    settings.load(args.config)
     try:
+        if args.config:
+            path = args.config.expanduser().resolve()
+            if args.command == "init" and not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(
+                    '[paths]\nworkspace="./workspace"\n\n[voyage]\nqueries_enabled=false\ndocuments_enabled=false\n',
+                    encoding="utf-8",
+                )
+            os.environ["ONEC_MCP_CONFIG"] = str(path)
+        from . import settings
+
+        settings.load(args.config)
         if args.command == "init":
             if extra:
                 parser.error("init takes no additional arguments")
