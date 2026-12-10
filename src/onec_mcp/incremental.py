@@ -285,7 +285,7 @@ def initialize(active, directory):
     directory.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     clone_file(Path(active["graph"]) / "staging.sqlite", directory / "staging.sqlite")
-    db = sqlite3.connect(directory / "staging.sqlite")
+    db = sqlite3.connect(directory / "staging.sqlite", uri=True)
     db.execute("PRAGMA cache_size=-65536")
     _schema(db)
     project = active["project"]
@@ -933,7 +933,7 @@ def apply_graph_patch(graph, deltas, removed_files=None):
         stages[name] = round(now - last, 3)
         last = now
 
-    db = sqlite3.connect(graph / "staging.sqlite")
+    db = sqlite3.connect(graph / "staging.sqlite", uri=True)
     db.execute("PRAGMA cache_size=-65536")
     _schema(db)
     if db.execute("SELECT value FROM inc_state WHERE key='format'").fetchone() != (
@@ -954,7 +954,7 @@ def apply_graph_patch(graph, deltas, removed_files=None):
     for ns, directory in deltas.items():
         directory = Path(directory)
         payload = {
-            str(p.relative_to(directory)): p
+            p.relative_to(directory).as_posix(): p
             for p in directory.rglob("*")
             if p.is_file()
         }
@@ -1398,8 +1398,10 @@ def update_documents(graph, corpus, previous_graph, changed):
 
     graph, corpus, previous_graph = map(Path, (graph, corpus, previous_graph))
     gs = json.loads((graph / "summary.json").read_text(encoding="utf-8"))
-    db = sqlite3.connect(graph / "staging.sqlite")
-    old = sqlite3.connect(f"file:{previous_graph / 'staging.sqlite'}?mode=ro", uri=True)
+    db = sqlite3.connect(graph / "staging.sqlite", uri=True)
+    old = sqlite3.connect(
+        (previous_graph / "staging.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
     ids = set(changed["touched_nodes"]) | set(changed["analyzed_nodes"])
     relations = (
         "HAS_ATTRIBUTE",
@@ -1427,7 +1429,7 @@ def update_documents(graph, corpus, previous_graph, changed):
         if parents <= ids:
             break
         ids |= parents
-    out = sqlite3.connect(corpus / "corpus.sqlite")
+    out = sqlite3.connect(corpus / "corpus.sqlite", uri=True)
     touched = []
     deleted = []
     text_changed = []
@@ -1596,14 +1598,16 @@ def update_index(
     embeddings = Path(embeddings) if embeddings else None
     m = json.loads((index / "manifest.json").read_text(encoding="utf-8"))
     text_only = not m.get("vector_enabled", True)
-    db = sqlite3.connect(index / "index.sqlite")
-    src = sqlite3.connect(corpus / "corpus.sqlite")
-    old = sqlite3.connect(f"file:{old_corpus / 'corpus.sqlite'}?mode=ro", uri=True)
-    g = sqlite3.connect(graph / "staging.sqlite")
+    db = sqlite3.connect(index / "index.sqlite", uri=True)
+    src = sqlite3.connect(corpus / "corpus.sqlite", uri=True)
+    old = sqlite3.connect(
+        (old_corpus / "corpus.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
+    g = sqlite3.connect(graph / "staging.sqlite", uri=True)
     pool = (
-        sqlite3.connect(embeddings / "vectors.sqlite")
+        sqlite3.connect(embeddings / "vectors.sqlite", uri=True)
         if embeddings
-        else sqlite3.connect(":memory:")
+        else sqlite3.connect(":memory:", uri=True)
     )
     if text_only:
         pool.execute(
@@ -1850,8 +1854,10 @@ def update_index(
 
 
 def graph_changes(previous, graph, changed):
-    old = sqlite3.connect(f"file:{Path(previous) / 'staging.sqlite'}?mode=ro", uri=True)
-    new = sqlite3.connect(Path(graph) / "staging.sqlite")
+    old = sqlite3.connect(
+        (Path(previous) / "staging.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
+    new = sqlite3.connect(Path(graph) / "staging.sqlite", uri=True)
     result = {
         "nodes_before": [],
         "nodes_after": [],
@@ -2175,8 +2181,8 @@ def update_ready(slot, documents):
 
     slot = Path(slot)
     manifest = json.loads((slot / "ready/manifest.json").read_text(encoding="utf-8"))
-    db = sqlite3.connect(slot / "ready/inputs.sqlite")
-    corpus = sqlite3.connect(slot / "configuration/corpus.sqlite")
+    db = sqlite3.connect(slot / "ready/inputs.sqlite", uri=True)
+    corpus = sqlite3.connect(slot / "configuration/corpus.sqlite", uri=True)
     tokenizer = None
     old_keys = set()
     for did in set(documents["documents"]) | set(documents["deleted_documents"]):
@@ -2335,7 +2341,7 @@ def run_delta(
                     (
                         ns,
                         sorted(
-                            (str(p.relative_to(Path(d))), file_hash(p))
+                            (p.relative_to(Path(d)).as_posix(), file_hash(p))
                             for p in Path(d).rglob("*")
                             if p.is_file()
                         ),
@@ -2346,7 +2352,7 @@ def run_delta(
             ]
         ).encode()
     )[:20]
-    db = sqlite3.connect(slot / "graph/staging.sqlite")
+    db = sqlite3.connect(slot / "graph/staging.sqlite", uri=True)
     bid = db.execute("SELECT id FROM nodes WHERE kind='Build'").fetchone()[0]
     db.execute("UPDATE nodes SET name=? WHERE id=?", (build, bid))
     db.commit()
@@ -2485,7 +2491,7 @@ def delta_request(active, deltas, removed_files=None, source_marker=None):
             ns: digest(
                 json_text(
                     sorted(
-                        (str(p.relative_to(Path(directory))), file_hash(p))
+                        (p.relative_to(Path(directory)).as_posix(), file_hash(p))
                         for p in Path(directory).rglob("*")
                         if p.is_file()
                     )
@@ -2540,7 +2546,8 @@ def auto_update(active, database=None):
         shutil.rmtree(baseline)
     baseline.mkdir()
     db = sqlite3.connect(
-        f"file:{Path(active['graph']) / 'staging.sqlite'}?mode=ro", uri=True
+        (Path(active["graph"]) / "staging.sqlite").resolve().as_uri() + "?mode=ro",
+        uri=True,
     )
     paths = {}
     for ns, blob in db.execute(

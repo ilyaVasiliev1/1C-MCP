@@ -23,7 +23,9 @@ class QueryEncoder:
             (self.index / "manifest.json").read_text(encoding="utf-8")
         )
         self.full = sqlite3.connect(
-            f"file:{Path(manifest['embeddings']) / 'vectors.sqlite'}?mode=ro", uri=True
+            (Path(manifest["embeddings"]) / "vectors.sqlite").resolve().as_uri()
+            + "?mode=ro",
+            uri=True,
         )
         self.budget = json.loads(
             (Path(manifest["embeddings"]) / "progress.json").read_text(encoding="utf-8")
@@ -33,7 +35,7 @@ class QueryEncoder:
             raise QueryEmbeddingUnavailable(
                 "Legacy query cache must be migrated before use"
             )
-        self.db = sqlite3.connect(ledger, timeout=30)
+        self.db = sqlite3.connect(ledger, timeout=30, uri=True)
         self.db.executescript("""
           PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
           CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY,key TEXT,state TEXT,reservation INTEGER,tokens INTEGER,usage_json TEXT,error TEXT);

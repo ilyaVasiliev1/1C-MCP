@@ -18,7 +18,9 @@ def rows(directory):
         or profile["dimensions"] != DIMENSIONS
     ):
         raise ValueError("Reusable full vector cache profile mismatch")
-    db = sqlite3.connect(f"file:{directory / 'vectors.sqlite'}?mode=ro", uri=True)
+    db = sqlite3.connect(
+        (directory / "vectors.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
     try:
         for key, blob in db.execute("SELECT job_key,vector FROM vectors"):
             if len(blob) != DIMENSIONS * 4:

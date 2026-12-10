@@ -65,11 +65,12 @@ class Search:
         ):
             raise ValueError("Search model/dimensions/dtype mismatch")
         self.db = sqlite3.connect(
-            f"file:{self.directory / 'index.sqlite'}?mode=ro", uri=True
+            (self.directory / "index.sqlite").resolve().as_uri() + "?mode=ro", uri=True
         )
         self.graph_db = (
             sqlite3.connect(
-                f"file:{Path(self.manifest['graph']) / 'staging.sqlite'}?mode=ro",
+                (Path(self.manifest["graph"]) / "staging.sqlite").resolve().as_uri()
+                + "?mode=ro",
                 uri=True,
             )
             if self.manifest.get("identity") == "persistent"
@@ -100,7 +101,7 @@ class Search:
         self.doc_count = self.db.execute("SELECT MAX(id) FROM documents").fetchone()[0]
         self.sources = {
             name: sqlite3.connect(
-                f"file:{Path(path) / 'corpus.sqlite'}?mode=ro", uri=True
+                (Path(path) / "corpus.sqlite").resolve().as_uri() + "?mode=ro", uri=True
             )
             for name, path in self.manifest["corpora"].items()
         }
@@ -112,7 +113,7 @@ class Search:
             else self.directory / "search-log.sqlite"
         )
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        self.log = sqlite3.connect(log_path)
+        self.log = sqlite3.connect(log_path, uri=True)
         self.log.executescript("""
           CREATE TABLE IF NOT EXISTS searches(id INTEGER PRIMARY KEY,created TEXT DEFAULT CURRENT_TIMESTAMP,query TEXT,mode TEXT,corpus TEXT,seconds REAL,api_tokens INTEGER);
           CREATE TABLE IF NOT EXISTS hits(search_id INTEGER,document_id TEXT,fragment_id TEXT,rank INTEGER,channels TEXT,source_path TEXT);
@@ -474,6 +475,9 @@ class Search:
                 node["is_extension"] = namespace != "base"
 
     def close(self):
+        matrix = getattr(self.matrix, "_mmap", None)
+        if matrix is not None:
+            matrix.close()
         if self.graph_db is not None:
             self.graph_db.close()
         if self.encoder:

@@ -90,7 +90,7 @@ class GraphBuilder:
             ).encode()
         )[:20]
         self.output.mkdir(parents=True, exist_ok=False)
-        self.db = sqlite3.connect(self.output / "staging.sqlite")
+        self.db = sqlite3.connect(self.output / "staging.sqlite", uri=True)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA cache_size=-65536")

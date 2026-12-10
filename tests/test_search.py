@@ -20,15 +20,15 @@ def fixture(root):
     )
     for path in (index, conf, ref, full):
         path.mkdir()
-    c = sqlite3.connect(conf / "corpus.sqlite")
+    c = sqlite3.connect(conf / "corpus.sqlite", uri=True)
     c.executescript(
         "CREATE TABLE documents(id PRIMARY KEY,text); CREATE TABLE fragments(id PRIMARY KEY,embedding_input);"
     )
-    r = sqlite3.connect(ref / "corpus.sqlite")
+    r = sqlite3.connect(ref / "corpus.sqlite", uri=True)
     r.executescript(
         "CREATE TABLE pages(id PRIMARY KEY,full_text); CREATE TABLE fragments(id PRIMARY KEY,embedding_input);"
     )
-    db = sqlite3.connect(index / "index.sqlite")
+    db = sqlite3.connect(index / "index.sqlite", uri=True)
     db.executescript("""
       CREATE TABLE documents(id INTEGER PRIMARY KEY,original_id,corpus,node_id,kind,name,title,owner,owner_norm,canonical,source_json,analysis_json);
       CREATE TABLE chunks(id INTEGER PRIMARY KEY,original_id,document_id,vector_id,start,end,input_sha);
@@ -131,7 +131,7 @@ def fixture(root):
         ),
         encoding="utf-8",
     )
-    f = sqlite3.connect(full / "vectors.sqlite")
+    f = sqlite3.connect(full / "vectors.sqlite", uri=True)
     f.execute("CREATE TABLE attempts(state,tokens,reservation)")
     f.close()
     (full / "progress.json").write_text(

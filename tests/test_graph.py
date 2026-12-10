@@ -160,7 +160,7 @@ class GraphTests(unittest.TestCase):
             self.assertEqual(report["relationship_types"]["READS_FROM"], 1)
             self.assertEqual(report["relationship_types"]["USES_FIELD"], 2)
             self.assertEqual(report["relationship_types"]["CALLS"], 1)
-            db = sqlite3.connect(output / "staging.sqlite")
+            db = sqlite3.connect(output / "staging.sqlite", uri=True)
             edges = db.execute(
                 "SELECT a.name,e.kind,b.name FROM edges e JOIN nodes a ON a.id=e.source JOIN nodes b ON b.id=e.target WHERE e.kind='DECLARES'"
             ).fetchall()

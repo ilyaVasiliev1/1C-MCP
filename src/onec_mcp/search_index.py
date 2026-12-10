@@ -50,16 +50,18 @@ def build(ready, embeddings, output):
             raise ValueError("Use a separate index directory")
     output.mkdir(parents=True, exist_ok=False)
     src = (
-        sqlite3.connect(f"file:{embeddings / 'vectors.sqlite'}?mode=ro", uri=True)
+        sqlite3.connect(
+            (embeddings / "vectors.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+        )
         if embeddings
         else None
     )
     if src:
         src.execute(
             "ATTACH DATABASE ? AS required",
-            (f"file:{ready / 'inputs.sqlite'}?mode=ro",),
+            ((ready / "inputs.sqlite").resolve().as_uri() + "?mode=ro",),
         )
-    db = sqlite3.connect(output / "index.sqlite")
+    db = sqlite3.connect(output / "index.sqlite", uri=True)
     db.executescript("""
       PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
       CREATE TABLE vectors(id INTEGER PRIMARY KEY,job_key TEXT UNIQUE);
@@ -178,10 +180,12 @@ def build(ready, embeddings, output):
         )
 
     conf = sqlite3.connect(
-        f"file:{sources['configuration'] / 'corpus.sqlite'}?mode=ro", uri=True
+        (sources["configuration"] / "corpus.sqlite").resolve().as_uri() + "?mode=ro",
+        uri=True,
     )
     conf.execute(
-        "ATTACH DATABASE ? AS graph", (f"file:{graph / 'staging.sqlite'}?mode=ro",)
+        "ATTACH DATABASE ? AS graph",
+        ((graph / "staging.sqlite").resolve().as_uri() + "?mode=ro",),
     )
     count = 0
     for (
@@ -236,7 +240,8 @@ def build(ready, embeddings, output):
             )
     conf.close()
     ref = sqlite3.connect(
-        f"file:{sources['reference'] / 'corpus.sqlite'}?mode=ro", uri=True
+        (sources["reference"] / "corpus.sqlite").resolve().as_uri() + "?mode=ro",
+        uri=True,
     )
     english = {}
     for (record,) in ref.execute("SELECT record_json FROM topics WHERE kind='object'"):

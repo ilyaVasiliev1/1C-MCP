@@ -118,7 +118,7 @@ def configure():
 database:
   path: {json.dumps(str(database), ensure_ascii=False)}
 infobase:
-  id: {uuid.uuid5(uuid.NAMESPACE_URL,str(database))}
+  id: {uuid.uuid5(uuid.NAMESPACE_URL, str(database))}
   name: AgentDatabase
   schedule-jobs: deny
 http:

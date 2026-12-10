@@ -354,10 +354,10 @@ def build(source, output, version, workers=4, sample=False):
     code_paths = [Path(__file__), *sorted((code_root / "vendor").glob("help_*.py"))]
     code_hash = digest(
         json_text(
-            [(str(p.relative_to(code_root)), file_hash(p)) for p in code_paths]
+            [(p.relative_to(code_root).as_posix(), file_hash(p)) for p in code_paths]
         ).encode()
     )
-    db = sqlite3.connect(output / "corpus.sqlite")
+    db = sqlite3.connect(output / "corpus.sqlite", uri=True)
     db.executescript("""
       CREATE TABLE pages(id TEXT PRIMARY KEY,book TEXT,entry TEXT,title TEXT,full_text TEXT,html_sha TEXT,links_json TEXT);
       CREATE TABLE topics(id TEXT PRIMARY KEY,page_id TEXT,kind TEXT,title TEXT,name_norm TEXT,name_en_norm TEXT,owner_norm TEXT,path_norm TEXT,record_json TEXT);
@@ -608,7 +608,10 @@ def build(source, output, version, workers=4, sample=False):
             "producer_unchanged": code_hash
             == digest(
                 json_text(
-                    [(str(p.relative_to(code_root)), file_hash(p)) for p in code_paths]
+                    [
+                        (p.relative_to(code_root).as_posix(), file_hash(p))
+                        for p in code_paths
+                    ]
                 ).encode()
             ),
         },
@@ -631,7 +634,8 @@ def build(source, output, version, workers=4, sample=False):
 
 def find(directory, query, owner=None, limit=20):
     db = sqlite3.connect(
-        f"file:{Path(directory).resolve() / 'corpus.sqlite'}?mode=ro", uri=True
+        (Path(directory).resolve() / "corpus.sqlite").resolve().as_uri() + "?mode=ro",
+        uri=True,
     )
     q = query.casefold()
     condition = " WHERE (name_norm=? OR name_en_norm=? OR path_norm=?)"
@@ -711,7 +715,7 @@ def empty_reference(output):
     """An explicit empty corpus when the licensed platform books are unavailable."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
-    db = sqlite3.connect(output / "corpus.sqlite")
+    db = sqlite3.connect(output / "corpus.sqlite", uri=True)
     db.executescript(
         "CREATE TABLE pages(id TEXT PRIMARY KEY,book TEXT,entry TEXT,title TEXT,full_text TEXT,html_sha TEXT,links_json TEXT); CREATE TABLE topics(id TEXT PRIMARY KEY,page_id TEXT,kind TEXT,title TEXT,name_norm TEXT,name_en_norm TEXT,owner_norm TEXT,path_norm TEXT,record_json TEXT); CREATE TABLE fragments(id TEXT PRIMARY KEY,page_id TEXT,start INTEGER,end INTEGER,embedding_input TEXT,record_json TEXT);"
     )

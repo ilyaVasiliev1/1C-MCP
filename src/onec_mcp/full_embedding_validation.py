@@ -33,10 +33,12 @@ def validate(directory, manifest):
     directory, manifest = Path(directory).resolve(), Path(manifest).resolve()
     plan = json.loads(manifest.read_text(encoding="utf-8"))
     progress = json.loads((directory / "progress.json").read_text(encoding="utf-8"))
-    db = sqlite3.connect(f"file:{directory / 'vectors.sqlite'}?mode=ro", uri=True)
+    db = sqlite3.connect(
+        (directory / "vectors.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
     db.execute(
         "ATTACH DATABASE ? AS plan",
-        (f"file:{manifest.parent / 'inputs.sqlite'}?mode=ro",),
+        ((manifest.parent / "inputs.sqlite").resolve().as_uri() + "?mode=ro",),
     )
     expected = db.execute("SELECT COUNT(*) FROM plan.jobs").fetchone()[0]
     actual = db.execute("SELECT COUNT(*) FROM vectors").fetchone()[0]
@@ -74,7 +76,8 @@ def validate(directory, manifest):
     )
     graph = Path(plan["graph"]["directory"])
     db.execute(
-        "ATTACH DATABASE ? AS graph", (f"file:{graph / 'staging.sqlite'}?mode=ro",)
+        "ATTACH DATABASE ? AS graph",
+        ((graph / "staging.sqlite").resolve().as_uri() + "?mode=ro",),
     )
     checks["configuration_node_links"] = (
         db.execute(
@@ -84,7 +87,8 @@ def validate(directory, manifest):
     )
     ref = Path(plan["corpora"]["reference"]["directory"])
     db.execute(
-        "ATTACH DATABASE ? AS reference", (f"file:{ref / 'corpus.sqlite'}?mode=ro",)
+        "ATTACH DATABASE ? AS reference",
+        ((ref / "corpus.sqlite").resolve().as_uri() + "?mode=ro",),
     )
     checks["reference_page_links"] = (
         db.execute(

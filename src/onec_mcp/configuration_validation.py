@@ -15,15 +15,18 @@ def validate(directory, examples_enabled=False):
     summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
     graph = Path(summary["graph_directory"])
     # This index also supports fetching neighbouring fragments during retrieval.
-    writable = sqlite3.connect(directory / "corpus.sqlite")
+    writable = sqlite3.connect(directory / "corpus.sqlite", uri=True)
     writable.execute(
         "CREATE INDEX IF NOT EXISTS fragment_position ON fragments(document_id,start)"
     )
     writable.commit()
     writable.close()
-    db = sqlite3.connect(f"file:{directory / 'corpus.sqlite'}?mode=ro", uri=True)
+    db = sqlite3.connect(
+        (directory / "corpus.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
     db.execute(
-        "ATTACH DATABASE ? AS graph", (f"file:{graph / 'staging.sqlite'}?mode=ro",)
+        "ATTACH DATABASE ? AS graph",
+        ((graph / "staging.sqlite").resolve().as_uri() + "?mode=ro",),
     )
     checks = {
         "build_succeeded": summary["success"],

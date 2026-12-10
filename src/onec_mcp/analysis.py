@@ -14,7 +14,7 @@ def write_analysis(directory):
     directory = Path(directory)
     summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
     project = summary["project"]
-    db = sqlite3.connect(directory / "staging.sqlite")
+    db = sqlite3.connect(directory / "staging.sqlite", uri=True)
     source_ids, forms, excluded = {}, {}, set()
     for nid, logical, kind, name, namespace, props, path, canonical in db.execute(
         "SELECT id,logical_id,kind,name,ns,props,path,canonical FROM nodes"

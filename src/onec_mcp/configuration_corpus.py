@@ -146,8 +146,10 @@ def build(graph, output, staged=False):
     output.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     graph_fingerprint = file_hash(graph / "summary.json")
-    source = sqlite3.connect(f"file:{graph / 'staging.sqlite'}?mode=ro", uri=True)
-    destination = sqlite3.connect(output / "corpus.sqlite")
+    source = sqlite3.connect(
+        (graph / "staging.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
+    destination = sqlite3.connect(output / "corpus.sqlite", uri=True)
     destination.executescript("""
       PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
       CREATE TABLE documents(id TEXT PRIMARY KEY,source_node_id TEXT,kind TEXT,name TEXT,text TEXT,source_json TEXT,analysis_json TEXT);

@@ -403,7 +403,7 @@ def source_inventory(source):
         if path.is_symlink():
             raise ValueError("Symlinks are not accepted in managed exports")
         if path.is_file():
-            rows[str(path.relative_to(source))] = {
+            rows[path.relative_to(source).as_posix()] = {
                 "sha256": file_hash(path),
                 "size": path.stat().st_size,
             }
@@ -520,10 +520,11 @@ def embed_missing(ready, active):
 
     manifest = read_json(Path(ready) / "manifest.json")
     cache = Path(active["embeddings"])
-    db = sqlite3.connect(cache / "vectors.sqlite")
+    db = sqlite3.connect(cache / "vectors.sqlite", uri=True)
     db.execute("PRAGMA journal_mode=WAL")
     db.execute(
-        "ATTACH DATABASE ? AS plan", (f"file:{Path(ready) / 'inputs.sqlite'}?mode=ro",)
+        "ATTACH DATABASE ? AS plan",
+        ((Path(ready) / "inputs.sqlite").resolve().as_uri() + "?mode=ro",),
     )
     rows = db.execute(
         "SELECT j.job_key,j.document_tokens,j.input_bytes,j.corpus,j.fragment_id,j.input_sha256 FROM plan.jobs j LEFT JOIN vectors v USING(job_key) WHERE v.job_key IS NULL ORDER BY j.rowid"
@@ -540,7 +541,9 @@ def embed_missing(ready, active):
             )
         for label, info in manifest["corpora"].items():
             sources[label] = sqlite3.connect(
-                f"file:{Path(info['directory']) / 'corpus.sqlite'}?mode=ro", uri=True
+                (Path(info["directory"]) / "corpus.sqlite").resolve().as_uri()
+                + "?mode=ro",
+                uri=True,
             )
         total = 0
         tokens = 0
@@ -634,14 +637,14 @@ def prune_vectors(bundle):
     paths = [bundle["ready"]]
     if bundle.get("previous"):
         paths.append(bundle["previous"]["ready"])
-    db = sqlite3.connect(Path(bundle["embeddings"]) / "vectors.sqlite")
+    db = sqlite3.connect(Path(bundle["embeddings"]) / "vectors.sqlite", uri=True)
     try:
         clauses = []
         for i, p in enumerate(paths):
             name = "retained" + str(i)
             db.execute(
                 "ATTACH DATABASE ? AS " + name,
-                (f"file:{Path(p) / 'inputs.sqlite'}?mode=ro",),
+                ((Path(p) / "inputs.sqlite").resolve().as_uri() + "?mode=ro",),
             )
             clauses.append(
                 "NOT EXISTS(SELECT 1 FROM "
@@ -700,7 +703,7 @@ def publish(bundle):
             commit()
         elif active["build_id"] != bundle["build_id"]:
             if not (graph / "csv/nodes.csv").exists():
-                db = sqlite3.connect(graph / "staging.sqlite")
+                db = sqlite3.connect(graph / "staging.sqlite", uri=True)
                 export_database(db, graph)
                 db.close()
             replace_graph(graph, commit)
@@ -1017,7 +1020,7 @@ def initial_state(sources, free_tokens=None, project=None):
             raise ValueError(
                 "Fresh setup requires --free-tokens with a verified free balance above the 1M safety reserve"
             )
-        db = sqlite3.connect(cache / "vectors.sqlite")
+        db = sqlite3.connect(cache / "vectors.sqlite", uri=True)
         db.executescript(
             "CREATE TABLE IF NOT EXISTS vectors(job_key TEXT PRIMARY KEY,vector BLOB,origin TEXT,attempt_id INTEGER); CREATE TABLE IF NOT EXISTS attempts(state TEXT,tokens INTEGER,reservation INTEGER);"
         )

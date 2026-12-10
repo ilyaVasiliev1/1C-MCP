@@ -1,3 +1,4 @@
+from contextlib import closing
 import os
 from pathlib import Path
 import unittest
@@ -100,7 +101,7 @@ class AutomaticOperationTests(unittest.TestCase):
 
     def test_id_saved_before_send_and_same_transport_call_is_not_executed_twice(self):
         def send(method, route, payload):
-            with self.journal.connect() as db:
+            with closing(self.journal.connect()) as db:
                 self.assertEqual(
                     db.execute("SELECT operation_id FROM operations").fetchone()[0],
                     payload["operation_id"],
@@ -139,7 +140,7 @@ class AutomaticOperationTests(unittest.TestCase):
         )
         r = self.client.execute("Результат = 42;", {}, "call-1")
         self.assertEqual(r["status"], "unknown")
-        with self.journal.connect() as db:
+        with closing(self.journal.connect()) as db:
             old = db.execute("SELECT operation_id FROM operations").fetchone()[0]
         fresh = ExecutionIntegration(
             self.live, self.status, OperationJournal(self.path)
@@ -166,7 +167,7 @@ class AutomaticOperationTests(unittest.TestCase):
         self.assertEqual(self.live._request.call_args.args[2]["operation_id"], oid)
         self.client.execute("Результат = 42;", {}, "call-1")
         self.assertEqual(self.live._request.call_count, 2)
-        with self.journal.connect() as db:
+        with closing(self.journal.connect()) as db:
             self.assertEqual(
                 db.execute("SELECT state FROM operations").fetchone()[0], "succeeded"
             )

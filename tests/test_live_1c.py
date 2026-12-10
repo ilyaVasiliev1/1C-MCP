@@ -185,6 +185,7 @@ class LiveReaderTests(unittest.TestCase):
             self.client.info()
         self.assertFalse(self.seen)
 
+    @unittest.skipIf(os.name == "nt", "POSIX mode bits do not represent Windows ACLs")
     def test_credentials_not_world_readable(self):
         self.path.chmod(0o644)
         with self.assertRaises(Live1CError):

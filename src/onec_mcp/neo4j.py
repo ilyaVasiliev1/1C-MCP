@@ -148,6 +148,10 @@ def load_graph(directory):
 
 def native_load(directory):
     """Load a prepared graph while the publisher holds the maintenance lock."""
+    if settings.neo4j_database() != "neo4j":
+        raise ValueError(
+            "Managed native import requires the Neo4j Community database named neo4j"
+        )
     directory = Path(directory).resolve()
     summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
     for item in summary["inputs"]:

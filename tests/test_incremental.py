@@ -60,7 +60,7 @@ class IncrementalGraphTests(unittest.TestCase):
 
     @staticmethod
     def calls(graph):
-        db = sqlite3.connect(graph / "staging.sqlite")
+        db = sqlite3.connect(graph / "staging.sqlite", uri=True)
         rows = db.execute(
             "SELECT a.name,b.name FROM edges e JOIN nodes a ON a.id=e.source JOIN nodes b ON b.id=e.target WHERE e.kind='CALLS'"
         ).fetchall()
@@ -72,7 +72,7 @@ class IncrementalGraphTests(unittest.TestCase):
             root = Path(temp)
             source, graph = self.setup_source(root)
             delta = root / "delta"
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             caller = db.execute(
                 "SELECT id FROM nodes WHERE kind='BSLRoutine' AND name='Начать'"
             ).fetchone()[0]
@@ -88,7 +88,7 @@ class IncrementalGraphTests(unittest.TestCase):
                 ("base", "CommonModules/A/Ext/Module.bsl"), result["affected_files"]
             )
             self.assertEqual(self.calls(graph), set())
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             self.assertEqual(
                 db.execute(
                     "SELECT id FROM nodes WHERE kind='BSLRoutine' AND name='Начать'"
@@ -137,7 +137,7 @@ class IncrementalGraphTests(unittest.TestCase):
             )
             self.assertFalse(self.calls(graph))
             self.assertGreater(result["removed_nodes"], 0)
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             self.assertEqual(
                 db.execute(
                     "SELECT count(*) FROM edges e LEFT JOIN nodes n ON n.id=e.target WHERE n.id IS NULL"
@@ -190,7 +190,7 @@ class IncrementalGraphTests(unittest.TestCase):
 
     @staticmethod
     def semantic(graph):
-        db = sqlite3.connect(graph / "staging.sqlite")
+        db = sqlite3.connect(graph / "staging.sqlite", uri=True)
         nodes = {
             r[0]: (r[1], r[2], r[3], r[4], r[5], r[6])
             for r in db.execute(
@@ -332,7 +332,7 @@ class IncrementalGraphTests(unittest.TestCase):
                 'Процедура Начать()\n Запрос = "ВЫБРАТЬ П.Цена ИЗ Справочник.Items КАК П";\nКонецПроцедуры\n',
             )
             apply_graph_patch(graph, {"base": delta})
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             fid = db.execute("SELECT id FROM nodes WHERE kind='Attribute'").fetchone()[
                 0
             ]
@@ -343,7 +343,7 @@ class IncrementalGraphTests(unittest.TestCase):
             )
             self.write(delta, path, text.replace("Цена", "Стоимость"))
             result = apply_graph_patch(graph, {"base": delta})
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             self.assertEqual(
                 db.execute("SELECT id FROM nodes WHERE kind='Attribute'").fetchone()[0],
                 fid,
@@ -431,7 +431,7 @@ class IncrementalGraphTests(unittest.TestCase):
                 '<ConfigDumpInfo><Metadata name="Configuration.Extension" id="ext"/><Metadata name="CommonModule.E" id="e"/></ConfigDumpInfo>',
             )
             apply_graph_patch(graph, {"extension-test": extension})
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             self.assertEqual(
                 db.execute(
                     "SELECT count(*) FROM nodes WHERE ns='extension-test' AND kind='BSLRoutine'"
@@ -449,7 +449,7 @@ class IncrementalGraphTests(unittest.TestCase):
             ).fetchall()
             db.close()
             apply_graph_patch(graph, {}, removed_files=removed)
-            db = sqlite3.connect(graph / "staging.sqlite")
+            db = sqlite3.connect(graph / "staging.sqlite", uri=True)
             self.assertEqual(
                 db.execute(
                     "SELECT count(*) FROM nodes WHERE ns='extension-test'"

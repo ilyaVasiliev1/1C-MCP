@@ -19,9 +19,9 @@ class FullEmbeddingTests(unittest.TestCase):
         for d in (ready, corpus):
             d.mkdir()
         (corpus / "summary.json").write_text("{}", encoding="utf-8")
-        c = sqlite3.connect(corpus / "corpus.sqlite")
+        c = sqlite3.connect(corpus / "corpus.sqlite", uri=True)
         c.execute("CREATE TABLE fragments(id TEXT PRIMARY KEY,embedding_input TEXT)")
-        registry = sqlite3.connect(ready / "inputs.sqlite")
+        registry = sqlite3.connect(ready / "inputs.sqlite", uri=True)
         registry.execute(
             "CREATE TABLE jobs(job_key TEXT PRIMARY KEY,input_sha256 TEXT,corpus TEXT,fragment_id TEXT,document_tokens INTEGER,raw_tokens INTEGER,batch_id INTEGER)"
         )
@@ -133,7 +133,7 @@ class FullEmbeddingTests(unittest.TestCase):
     def test_changed_input_is_blocked_before_api(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = self.fixture(Path(tmp))
-            c = sqlite3.connect(args[-1] / "corpus.sqlite")
+            c = sqlite3.connect(args[-1] / "corpus.sqlite", uri=True)
             c.execute("UPDATE fragments SET embedding_input='changed'")
             c.commit()
             c.close()

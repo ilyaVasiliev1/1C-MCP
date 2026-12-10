@@ -57,7 +57,7 @@ class UpdateTests(unittest.TestCase):
             r = run(source, third, "parse", 1, "base", previous=second)
             self.assertEqual(r["reused_files"], 3)
             GraphBuilder([third], root / "graph", "fixture").run()
-            db = sqlite3.connect(root / "graph/staging.sqlite")
+            db = sqlite3.connect(root / "graph/staging.sqlite", uri=True)
             names = [
                 r[0]
                 for r in db.execute("SELECT name FROM nodes WHERE kind='BSLRoutine'")

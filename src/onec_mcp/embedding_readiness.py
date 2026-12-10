@@ -61,7 +61,9 @@ def verify_sources(graph, output, staged=False):
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             issues.extend(result for result in pool.map(verify, rows) if result)
-        actual = {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()}
+        actual = {
+            p.relative_to(source).as_posix() for p in source.rglob("*") if p.is_file()
+        }
         added.extend(sorted(actual - {r["path"] for r in rows}))
         checked += len(rows)
         byte_count += sum(r["size"] for r in rows)
@@ -77,7 +79,9 @@ def verify_sources(graph, output, staged=False):
         json.dumps(freshness, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     if staged:
-        db = sqlite3.connect(f"file:{graph / 'staging.sqlite'}?mode=ro", uri=True)
+        db = sqlite3.connect(
+            (graph / "staging.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+        )
         nodes = db.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
         edges = db.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
         dangling = db.execute(
@@ -146,7 +150,9 @@ def pack_batches(rows):
 
 
 def input_rows(directory, label):
-    c = sqlite3.connect(f"file:{directory / 'corpus.sqlite'}?mode=ro", uri=True)
+    c = sqlite3.connect(
+        (directory / "corpus.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
     if label == "configuration":
         query = "SELECT f.id,f.document_id,d.source_node_id,d.kind,f.embedding_input,f.input_sha256 FROM fragments f JOIN documents d ON d.id=f.document_id ORDER BY f.rowid"
         for row in c.execute(query):
@@ -226,7 +232,7 @@ def prepare(
         )
         if prior.get("tokenizer_profile_sha256") == token_profile or legacy:
             old = sqlite3.connect(
-                f"file:{previous / 'inputs.sqlite'}?mode=ro", uri=True
+                (previous / "inputs.sqlite").resolve().as_uri() + "?mode=ro", uri=True
             )
             token_cache = {
                 r[0]: (r[1], r[2])
@@ -273,7 +279,7 @@ def prepare(
             ("graph", graph),
         )
     }
-    db = sqlite3.connect(output / "inputs.sqlite")
+    db = sqlite3.connect(output / "inputs.sqlite", uri=True)
     db.executescript("""
       PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
       CREATE TABLE inputs(corpus TEXT,fragment_id TEXT,document_id TEXT,node_id TEXT,kind TEXT,job_key TEXT,
@@ -537,7 +543,7 @@ def prepare_text(configuration, reference, graph, output):
         for name in ("source-freshness", "neo4j-readiness")
     ):
         raise ValueError("Source/graph validation failed")
-    db = sqlite3.connect(registry)
+    db = sqlite3.connect(registry, uri=True)
     try:
         db.executescript(
             "CREATE TABLE inputs(corpus TEXT,fragment_id TEXT,document_id TEXT,node_id TEXT,kind TEXT,job_key TEXT,PRIMARY KEY(corpus,fragment_id)); CREATE INDEX inputs_job ON inputs(job_key); CREATE TABLE jobs(job_key TEXT PRIMARY KEY,input_sha256 TEXT,corpus TEXT,fragment_id TEXT,raw_tokens INTEGER,document_tokens INTEGER,input_bytes INTEGER,cached INTEGER,batch_id INTEGER); CREATE TABLE batches(id INTEGER PRIMARY KEY,inputs INTEGER,document_tokens INTEGER,input_bytes INTEGER);"

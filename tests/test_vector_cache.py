@@ -16,7 +16,7 @@ class VectorReuseTests(unittest.TestCase):
             p = Path(tmp)
             profile = {"vectors_ready": True, "model": MODEL, "dimensions": DIMENSIONS}
             (p / "summary.json").write_text(json.dumps(profile), encoding="utf-8")
-            c = sqlite3.connect(p / "vectors.sqlite")
+            c = sqlite3.connect(p / "vectors.sqlite", uri=True)
             c.execute("CREATE TABLE vectors(job_key,vector)")
             c.execute(
                 "INSERT INTO vectors VALUES (?,?)",

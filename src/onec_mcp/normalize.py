@@ -69,7 +69,7 @@ def finalize_graph(directory):
     directory = Path(directory)
     started = time.perf_counter()
     summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
-    db = sqlite3.connect(directory / "staging.sqlite")
+    db = sqlite3.connect(directory / "staging.sqlite", uri=True)
     removed, inserted, relabel = [], [], []
     for eid, properties, field in db.execute(
         "SELECT e.id,a.props,b.name FROM edges e JOIN nodes a ON a.id=e.source JOIN nodes b ON b.id=e.target WHERE e.kind='DERIVES_FROM_FIELD'"

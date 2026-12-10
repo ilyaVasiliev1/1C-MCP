@@ -14,7 +14,9 @@ from .pipeline import file_hash
 def validate(directory):
     directory = Path(directory).resolve()
     summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
-    db = sqlite3.connect(f"file:{directory / 'corpus.sqlite'}?mode=ro", uri=True)
+    db = sqlite3.connect(
+        (directory / "corpus.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    )
     checks = {
         "successful_full_build": summary["success"] and summary["mode"] == "full",
         "page_count": db.execute("SELECT count(*) FROM pages").fetchone()[0]

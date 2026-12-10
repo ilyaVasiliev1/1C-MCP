@@ -101,7 +101,7 @@ class Worker:
         self.output.mkdir(parents=True, exist_ok=True)
         self.lock = (self.output / "worker.lock").open("a+", encoding="utf-8")
         lock_file(self.lock, blocking=False)
-        self.db = sqlite3.connect(self.output / "vectors.sqlite")
+        self.db = sqlite3.connect(self.output / "vectors.sqlite", uri=True)
         self.db.executescript("""
           PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
           CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT);
@@ -123,7 +123,9 @@ class Worker:
             raise ValueError(
                 "Resume profile/quota changed; explicit reconciliation required"
             )
-        self.db.execute("ATTACH DATABASE ? AS plan", (f"file:{registry}?mode=ro",))
+        self.db.execute(
+            "ATTACH DATABASE ? AS plan", ((registry).resolve().as_uri() + "?mode=ro",)
+        )
         if not old:
             self.db.execute("INSERT INTO metadata VALUES ('profile',?)", (profile_key,))
             self.db.execute(
@@ -160,7 +162,9 @@ class Worker:
         self.db.commit()
         self.sources = {
             name: sqlite3.connect(
-                f"file:{Path(info['directory']) / 'corpus.sqlite'}?mode=ro", uri=True
+                (Path(info["directory"]) / "corpus.sqlite").resolve().as_uri()
+                + "?mode=ro",
+                uri=True,
             )
             for name, info in self.manifest["corpora"].items()
         }
