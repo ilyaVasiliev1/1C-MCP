@@ -61,7 +61,6 @@ class MCPAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         with patch("onec_mcp.mcp_server.Search", FakeSearch):
             backend = Backend("unused")
-            await backend.open()
             try:
                 results = await asyncio.gather(
                     backend.call("read", "a"), backend.call("read", "b")
@@ -99,3 +98,28 @@ class MCPAdapterTests(unittest.IsolatedAsyncioTestCase):
             release.set()
             await pending
             await backend.close()
+
+    async def test_live_query_does_not_require_a_knowledge_index(self):
+        from unittest.mock import Mock
+        from mcp.server.fastmcp.exceptions import ToolError
+
+        with patch(
+            "onec_mcp.mcp_server.Search", side_effect=FileNotFoundError("missing index")
+        ):
+            backend = Backend("missing-index")
+            backend.live.query = Mock(
+                return_value={"ok": True, "rows": [{"value": 42}]}
+            )
+            try:
+                value = await backend.call(
+                    "execute_1c_query", "ВЫБРАТЬ 42 КАК value", {}
+                )
+                self.assertEqual(value["rows"], [{"value": 42}])
+                with self.assertRaises(ToolError):
+                    await backend.call("read", "missing-document")
+                value = await backend.call(
+                    "execute_1c_query", "ВЫБРАТЬ 42 КАК value", {}
+                )
+                self.assertEqual(value["status"], "succeeded")
+            finally:
+                await backend.close()

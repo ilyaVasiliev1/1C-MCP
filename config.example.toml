@@ -1,37 +1,15 @@
 [paths]
 workspace = "./workspace"
-# connection = "./workspace/.secrets/live-1c.json"
-# index = "/absolute/path/to/existing/index"
-# export_credentials = "./workspace/.secrets/export-1c.json"
+connection = "./workspace/.secrets/live-1c.json"
+index = "/absolute/path/to/prepared/index"
 
 [neo4j]
 url = "http://127.0.0.1:17474"
 database = "neo4j"
-project = "onec-mcp"
-http_port = 17474
-bolt_port = 17687
-# credentials = "./workspace/.secrets/neo4j_auth"
-
-[platform]
-# directory = "/path/to/1cv8/version/bin"
-# ibcmd = "/path/to/ibcmd"
-# ibsrv = "/path/to/ibsrv"
+credentials = "./workspace/.secrets/neo4j_auth"
 
 [voyage]
 model = "voyage-4-lite"
 dimensions = 1024
 queries_enabled = false
-documents_enabled = false
 # key_file = "./workspace/.secrets/voyage_api_key"
-# tokenizer = "/absolute/path/published-voyage-tokenizer"
-
-[watch]
-interval = 60
-
-[reference]
-enabled = true
-
-[local]
-port = 18314
-base = "/base"
-# runtime = "./workspace/data/live-read/server"

@@ -4,16 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "onec-mcp"
-version = "0.1.0"
-description = "1C configuration graph, platform reference, retrieval and live MCP integration"
+version = "0.2.0"
+description = "Prepared 1C knowledge search, live queries and BSL execution"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-only"
-dependencies = [
-  "mcp>=1.30,<2", "numpy>=2,<3", "tokenizers>=0.22,<0.24",
-  "beautifulsoup4>=4.12,<5", "pydantic>=2.10,<3",
-  "portalocker>=3.2,<4", "psutil>=6,<8"
-]
+dependencies = ["mcp>=1.30,<2", "numpy>=2,<3", "pydantic>=2.10,<3"]
 
 [project.urls]
 Repository = "https://github.com/ilyaVasiliev1/1C-MCP"

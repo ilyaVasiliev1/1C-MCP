@@ -1,3 +1,3 @@
-"""Offline extraction of facts from a hierarchical 1C configuration export."""
+"""MCP access to prepared 1C knowledge and live infobase data."""
 
-VERSION = "0.1.0"
+__version__ = "0.2.0"

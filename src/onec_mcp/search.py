@@ -1,7 +1,6 @@
 """One retrieval interface for full configuration and platform reference."""
 
 from . import settings
-import argparse
 import json
 import re
 from pathlib import Path
@@ -25,20 +24,9 @@ from .search_common import (
 from .voyage import DIMENSIONS, MODEL
 
 
-def resolve_index(index):
-    path = Path(index).resolve()
-    root = settings.workspace()
-    pointer = root / "data/update/current.json"
-    if path == root / "data/search" and pointer.exists():
-        return Path(json.loads(pointer.read_text(encoding="utf-8"))["index"]).resolve()
-    return path
-
-
 class Search:
-    def __init__(self, index, follow_current=True):
-        self.directory = (
-            resolve_index(index) if follow_current else Path(index).resolve()
-        )
+    def __init__(self, index):
+        self.directory = Path(index).resolve()
         self.manifest = json.loads(
             (self.directory / "manifest.json").read_text(encoding="utf-8")
         )
@@ -486,54 +474,3 @@ class Search:
             c.close()
         self.log.close()
         self.db.close()
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--index", type=Path, default=settings.index_path())
-    p.add_argument("--query")
-    p.add_argument(
-        "--mode", choices=["exact", "text", "vector", "hybrid"], default="hybrid"
-    )
-    p.add_argument(
-        "--corpus", choices=["all", "configuration", "reference"], default="all"
-    )
-    p.add_argument("--kind")
-    p.add_argument("--owner")
-    p.add_argument("--limit", type=int, default=10)
-    p.add_argument("--offline", action="store_true")
-    p.add_argument("--no-graph", action="store_true")
-    p.add_argument("--read")
-    p.add_argument("--offset", type=int, default=0)
-    p.add_argument("--neighbors")
-    p.add_argument("--depth", type=int, default=2)
-    a = p.parse_args()
-    s = Search(a.index)
-    try:
-        result = (
-            s.neighbors(a.neighbors, a.depth)
-            if a.neighbors
-            else (
-                s.read(a.read, a.offset)
-                if a.read
-                else s.search(
-                    a.query or "",
-                    a.mode,
-                    a.corpus,
-                    a.limit,
-                    a.kind,
-                    a.owner,
-                    not a.offline,
-                    graph=not a.no_graph,
-                )
-            )
-        )
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-    except (ValueError, KeyError, QueryEmbeddingUnavailable) as exc:
-        p.exit(2, json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n")
-    finally:
-        s.close()
-
-
-if __name__ == "__main__":
-    main()

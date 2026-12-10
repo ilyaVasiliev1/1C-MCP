@@ -1,7 +1,6 @@
 """BSL transport and durable technical IDs owned by the integration."""
 
 from . import settings
-import argparse
 import hashlib
 from pathlib import Path
 import sqlite3
@@ -10,7 +9,7 @@ import re
 import time
 import uuid
 
-from .bsl_parser import mask
+from .bsl_syntax import mask
 from .live_1c import Live1C, Live1CError
 
 MAX_CODE = 20000
@@ -327,15 +326,3 @@ class ExecutionIntegration:
                 },
                 started,
             )
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["status"])
-    parser.add_argument("operation_id")
-    args = parser.parse_args()
-    print(json.dumps(BSLOperations().status(args.operation_id), ensure_ascii=False))
-
-
-if __name__ == "__main__":
-    main()

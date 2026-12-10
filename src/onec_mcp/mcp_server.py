@@ -1,7 +1,6 @@
 """Minimal stdio MCP adapter for the existing knowledge search."""
 
 from . import settings
-import argparse
 import asyncio
 import hashlib
 import time
@@ -17,12 +16,18 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from .query_embeddings import QueryEmbeddingUnavailable
-from .search import Search, resolve_index
+from .search import Search
 from .live_1c import Live1C, DEFAULT_CREDENTIALS
 from .bsl_operations import ExecutionIntegration
 
 
 DEFAULT_INDEX = settings.index_path()
+PARAMETERS_HELP = (
+    "Обязательный объект значений; без параметров — {}. "
+    'Дата: {"type":"date","value":"2026-03-01T00:00:00"}; '
+    'ссылка: {"type":"reference","metadata":"Справочник.ИМЯ","uuid":"UUID"}. '
+    "Обычная строка остаётся строкой."
+)
 
 
 class Backend:
@@ -43,90 +48,50 @@ class Backend:
             max_workers=1, thread_name_prefix="one-c-execution"
         )
         self.transport_scope = str(uuid.uuid4())
-        self.generation = None
-
-    def _generation(self):
-        from .update import ROOT, POINTER, read_json
-
-        if Path(self.index).resolve() == ROOT / "data/search" and POINTER.exists():
-            active = read_json(POINTER)
-            return active.get("generation", active["build_id"])
-        return None
-
-    async def open(self):
-        def initialize():
-            from .update import lock
-
-            with lock("readers", shared=True):
-                self.search = Search(self.index)
-                self.generation = self._generation()
-
-        await asyncio.get_running_loop().run_in_executor(self.executor, initialize)
 
     async def call(self, method, *args, **kwargs):
         if method in ("execute_1c", "execute_1c_query"):
 
             def live_call():
-                from .update import lock
-
-                with lock("readers", shared=True):
-                    if method == "execute_1c":
-                        code, parameters, request_key = args
-                        return self.execution.execute(code, parameters, request_key)
-                    started = time.perf_counter()
-                    try:
-                        value = self.live.query(*args, max_rows=200)
-                        return {
-                            **value,
-                            "status": "succeeded",
-                            "elapsed_ms": round(
-                                (time.perf_counter() - started) * 1000, 2
-                            ),
-                        }
-                    except ValueError as exc:
-                        return {
-                            "ok": False,
-                            "status": "failed",
-                            "error": {
-                                "code": getattr(exc, "code", None) or "QUERY_ERROR",
-                                "message": str(exc)[:700],
-                            },
-                            "elapsed_ms": round(
-                                (time.perf_counter() - started) * 1000, 2
-                            ),
-                        }
+                if method == "execute_1c":
+                    code, parameters, request_key = args
+                    return self.execution.execute(code, parameters, request_key)
+                started = time.perf_counter()
+                try:
+                    value = self.live.query(*args, max_rows=200)
+                    return {
+                        **value,
+                        "status": "succeeded",
+                        "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                    }
+                except ValueError as exc:
+                    return {
+                        "ok": False,
+                        "status": "failed",
+                        "error": {
+                            "code": getattr(exc, "code", None) or "QUERY_ERROR",
+                            "message": str(exc)[:700],
+                        },
+                        "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                    }
 
             executor = (
                 self.bsl_executor if method == "execute_1c" else self.live_executor
             )
             return await asyncio.get_running_loop().run_in_executor(executor, live_call)
 
-        def execute():
-            from .update import lock, STATE
+        def knowledge_call():
+            if self.search is None:
+                self.search = Search(self.index)
+            return getattr(self.search, method)(*args, **kwargs)
 
-            with lock("readers", shared=True):
-                if (STATE / "publication.json").exists():
-                    raise ValueError(
-                        "Graph publication interrupted; run onec_mcp.update recover"
-                    )
-                expected = resolve_index(self.index)
-                generation = self._generation()
-                if hasattr(self.search, "directory") and (
-                    self.search.directory != expected or generation != self.generation
-                ):
-                    fresh = Search(expected)
-                    self.search.close()
-                    self.search = fresh
-                    self.generation = generation
-                return getattr(self.search, method)(*args, **kwargs)
-
-        fn = execute
         try:
-            return await asyncio.get_running_loop().run_in_executor(self.executor, fn)
+            return await asyncio.get_running_loop().run_in_executor(
+                self.executor, knowledge_call
+            )
         except (ValueError, KeyError, QueryEmbeddingUnavailable) as exc:
             raise ToolError(str(exc)) from None
         except Exception as exc:
-            # Do not expose source bodies, headers, keys or service responses.
             raise ToolError(
                 "Knowledge backend unavailable: " + type(exc).__name__
             ) from None
@@ -150,7 +115,6 @@ def create_server(index=DEFAULT_INDEX, connection=DEFAULT_CREDENTIALS):
     async def lifespan(server):
         backend = Backend(index, connection)
         try:
-            await backend.open()
             yield backend
         finally:
             await backend.close()
@@ -309,10 +273,12 @@ def create_server(index=DEFAULT_INDEX, connection=DEFAULT_CREDENTIALS):
         ctx: Context,
         parameters: Annotated[
             dict[str, Any],
-            Field(description="Значения параметров запроса; без параметров — {}."),
+            Field(description=PARAMETERS_HELP),
         ],
     ) -> dict[str, Any]:
         """Чтение и расчёты одним SELECT на языке запросов 1С, до 200 строк.
+        Имена и формулы берите из конфигурации/СКД, синтаксис — из справочника.
+        Дату можно задать в тексте штатным ДАТАВРЕМЯ(...) или типизированным parameters.
         Результат: columns, rows, truncated. При обрезке уточните отбор.
         """
         return await ctx.request_context.lifespan_context.call(
@@ -334,18 +300,17 @@ def create_server(index=DEFAULT_INDEX, connection=DEFAULT_CREDENTIALS):
             Field(
                 min_length=1,
                 max_length=20000,
-                description="BSL-код; входные значения передаются в parameters.",
+                description="Исполняемый фрагмент BSL; вход Параметры, выход присвой переменной Результат. Оператор Возврат не использовать.",
             ),
         ],
         ctx: Context,
         parameters: Annotated[
             dict[str, Any],
-            Field(
-                description="Значения входов BSL, доступны как Параметры; без параметров — {}."
-            ),
+            Field(description="Входы BSL доступны как Параметры. " + PARAMETERS_HELP),
         ],
     ) -> dict[str, Any]:
         """Выполнение BSL. Вход Параметры, выход Результат: структура, массив или скаляр.
+        Код выполняется как фрагмент: присвой Результат, без оператора Возврат.
         Результат: status, result либо error. Ошибка откатывает изменения БД вызова.
         Транзакциями и привилегиями в коде не управлять. При unknown запись не повторять.
         """
@@ -368,20 +333,3 @@ def create_server(index=DEFAULT_INDEX, connection=DEFAULT_CREDENTIALS):
         return await backend.call("execute_1c", code, parameters, request_key)
 
     return server
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--index", type=Path, default=DEFAULT_INDEX)
-    p.add_argument(
-        "--connection",
-        type=Path,
-        default=DEFAULT_CREDENTIALS,
-        help="Private JSON connection profile for the published 1C HTTP service",
-    )
-    args = p.parse_args()
-    create_server(args.index, args.connection).run(transport="stdio")
-
-
-if __name__ == "__main__":
-    main()

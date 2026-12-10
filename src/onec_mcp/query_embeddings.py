@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import re
 import sqlite3
-import math
 
 from . import settings
 from .common import digest, json_text
@@ -69,14 +68,6 @@ class QueryEncoder:
         reservation = 2 * len(query.encode()) + 128
         vectors, usage = self._dispatch([query], "query", reservation)
         return vectors[0], usage
-
-    def documents(self, texts, document_tokens):
-        """Document deltas share the query ledger and its transaction lock."""
-        if not texts or len(texts) > 256:
-            raise ValueError("Invalid document batch")
-        return self._dispatch(
-            texts, "document", math.ceil(document_tokens * 1.1) + 32 * len(texts)
-        )
 
     def _dispatch(self, texts, input_type, reservation):
         if not settings.embedding_allowed(input_type):
