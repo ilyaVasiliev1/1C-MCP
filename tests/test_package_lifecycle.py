@@ -93,3 +93,19 @@ class PackageLifecycleTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "disabled"):
                     voyage.embed(["text"], kind)
             network.assert_not_called()
+
+    def test_bad_tokenizer_download_is_rejected_without_executing_code(self):
+        import io
+        from onec_mcp.embedding_readiness import ensure_tokenizer
+
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch(
+                "urllib.request.urlopen", return_value=io.BytesIO(b"invalid tokenizer")
+            ),
+        ):
+            target = Path(temp) / "tokenizer"
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                ensure_tokenizer(target)
+            self.assertFalse((target / "provenance.json").exists())
+            self.assertFalse((target / "tokenizer.json").exists())

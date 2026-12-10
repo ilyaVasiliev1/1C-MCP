@@ -596,3 +596,54 @@ def prepare_text(configuration, reference, graph, output):
         json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return result
+
+
+def ensure_tokenizer(directory):
+    """Fetch only pinned tokenizer JSON files; never import remote Python code."""
+    from urllib.request import urlopen
+
+    directory = Path(directory).resolve()
+    hashes = {
+        "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+        "tokenizer_config.json": "58c4abbc36eeccd8b3c8453f262225e8f2803855c88790760b618f4cd9e43be9",
+    }
+    revision = "0335ddf7698395712e3220733b4079006951cfef"
+    if (directory / "provenance.json").exists():
+        provenance = json.loads(
+            (directory / "provenance.json").read_text(encoding="utf-8")
+        )
+        if (
+            provenance.get("files", {}).get("tokenizer.json", {}).get("sha256")
+            != hashes["tokenizer.json"]
+        ):
+            raise ValueError("Tokenizer does not match the embedding profile")
+        for name, info in provenance["files"].items():
+            if Path(name).name != name or file_hash(directory / name) != info["sha256"]:
+                raise ValueError("Tokenizer fingerprint mismatch")
+        return directory
+    directory.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for name, expected in hashes.items():
+        target = directory / name
+        if target.exists():
+            raw = target.read_bytes()
+        else:
+            url = f"https://huggingface.co/MongoDB/voyage-4-lite/resolve/{revision}/{name}"
+            with urlopen(url, timeout=60) as response:
+                raw = response.read(10 * 1024 * 1024 + 1)
+        if len(raw) > 10 * 1024 * 1024 or digest(raw) != expected:
+            raise ValueError("Published tokenizer checksum mismatch: " + name)
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(raw)
+        temporary.replace(target)
+        files[name] = {"sha256": expected, "bytes": len(raw)}
+    provenance = {
+        "resolved_repository": "MongoDB/voyage-4-lite",
+        "revision": revision,
+        "files": files,
+        "remote_code_executed": False,
+    }
+    (directory / "provenance.json").write_text(
+        json.dumps(provenance, indent=2) + "\n", encoding="utf-8"
+    )
+    return directory

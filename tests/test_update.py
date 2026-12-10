@@ -222,44 +222,21 @@ class UpdateTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for name in (
-                "parsed-graph-v2",
-                "graph-first",
-                "configuration-corpus",
-                "embedding-ready",
-                "search",
-            ):
-                p = root / "data" / name
-                p.mkdir(parents=True)
-                (p / "payload").write_text("keep until retired", encoding="utf-8")
-            (root / "data/search/search-log.sqlite").write_text(
-                "history", encoding="utf-8"
-            )
-
-            def bundle(prefix):
-                return {
-                    k: str(root / prefix / k)
-                    for k in ("graph", "configuration", "reference", "ready", "index")
-                } | {"parsed": {"base": str(root / prefix / "parsed")}}
-
-            new = bundle("data/update/a")
-            previous = {
-                "graph": str(root / "data/graph-first"),
-                "configuration": str(root / "data/configuration-corpus"),
-                "reference": str(root / "data/platform-reference"),
-                "ready": str(root / "data/embedding-ready"),
-                "index": str(root / "data/search"),
-                "parsed": {"base": str(root / "data/parsed-graph-v2")},
-            }
-            with patch.object(update, "ROOT", root):
-                update.prune_legacy({**new, "previous": previous})
-                self.assertTrue((root / "data/graph-first/payload").exists())
-                update.prune_legacy(new)
-                self.assertFalse((root / "data/graph-first").exists())
-                self.assertEqual(
-                    [p.name for p in (root / "data/search").iterdir()],
-                    ["search-log.sqlite"],
-                )
+            state = root / "data/update"
+            for name in ("a", "b", "c"):
+                (state / name).mkdir(parents=True)
+            log = root / "data/search/search-log.sqlite"
+            log.parent.mkdir()
+            log.write_text("history", encoding="utf-8")
+            external = root / "source"
+            external.mkdir()
+            with patch.object(update, "STATE", state):
+                update.prune_workspaces({"slot": "a", "previous": {"slot": "b"}})
+                self.assertTrue((state / "a").exists())
+                self.assertTrue((state / "b").exists())
+                self.assertFalse((state / "c").exists())
+                self.assertTrue(log.exists())
+                self.assertTrue(external.exists())
 
     @patch("onec_mcp.settings.embedding_allowed", return_value=True)
     def test_initial_setup_never_resets_existing_quota(self, _allowed):

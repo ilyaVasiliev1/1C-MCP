@@ -2305,7 +2305,7 @@ def run_delta(
     publish=True,
     source_marker=None,
 ):
-    from .update import STATE, atomic_json, prune_vectors, prune_legacy, mark
+    from .update import STATE, atomic_json, prune_vectors, prune_workspaces, mark
 
     started = time.perf_counter()
     occupied = {active.get("slot"), active.get("previous", {}).get("slot")}
@@ -2444,13 +2444,8 @@ def run_delta(
         t = time.perf_counter()
         publish_patch(bundle, patch)
         timings["publication"] = round(time.perf_counter() - t, 3)
-        retained = {bundle["slot"], bundle["previous"].get("slot")}
-        for name in ("a", "b", "c"):
-            p = STATE / name
-            if p.exists() and name not in retained:
-                shutil.rmtree(p)
         prune_vectors(bundle)
-        prune_legacy(bundle)
+        prune_workspaces(bundle)
     result = {
         "success": True,
         "build_id": build,
@@ -2504,7 +2499,13 @@ def delta_request(active, deltas, removed_files=None, source_marker=None):
 
 def finish_committed_delta(active):
     """Finish cleanup if a process stopped after publishing but before returning."""
-    from .update import STATE, read_json, prune_vectors, prune_legacy, cleanup_export
+    from .update import (
+        STATE,
+        read_json,
+        prune_vectors,
+        prune_workspaces,
+        cleanup_export,
+    )
 
     pending = STATE / "pending.json"
     if not pending.exists():
@@ -2514,15 +2515,8 @@ def finish_committed_delta(active):
         "previous", {}
     ).get("build_id"):
         return False
-    for name in ("a", "b", "c"):
-        path = STATE / name
-        if path.exists() and name not in {
-            active["slot"],
-            active.get("previous", {}).get("slot"),
-        }:
-            shutil.rmtree(path)
     prune_vectors(active)
-    prune_legacy(active)
+    prune_workspaces(active)
     pending.unlink()
     cleanup_export()
     return True

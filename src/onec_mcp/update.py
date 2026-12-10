@@ -598,36 +598,13 @@ def compact(slot):
             p.unlink()
 
 
-def prune_legacy(bundle):
-    """Retire bootstrap artifacts only after neither retained version needs them."""
-    versions = [bundle] + ([bundle["previous"]] if bundle.get("previous") else [])
-    used = {
-        Path(v[k]).resolve()
-        for v in versions
-        for k in ("graph", "configuration", "reference", "ready", "index")
-    }
-    used.update(Path(p).resolve() for v in versions for p in v["parsed"].values())
-    for name in (
-        "parsed-graph-v2",
-        "graph-first",
-        "configuration-corpus",
-        "embedding-ready",
-    ):
-        path = (ROOT / "data" / name).resolve()
-        if path.exists() and not any(p == path or p.is_relative_to(path) for p in used):
+def prune_workspaces(bundle):
+    """Retain the active and previous slot; never remove external source folders."""
+    retained = {bundle.get("slot"), bundle.get("previous", {}).get("slot")}
+    for name in ("a", "b", "c"):
+        path = STATE / name
+        if name not in retained and path.exists():
             shutil.rmtree(path)
-    index = (ROOT / "data/search").resolve()
-    if index.exists() and index not in used:
-        for p in index.iterdir():
-            if p.name not in (
-                "search-log.sqlite",
-                "search-log.sqlite-wal",
-                "search-log.sqlite-shm",
-            ):
-                if p.is_dir():
-                    shutil.rmtree(p)
-                else:
-                    p.unlink()
 
 
 def prune_vectors(bundle):
@@ -894,10 +871,9 @@ def execute(
             if active.get("ready")
             else settings.path("voyage.tokenizer", ROOT / "data/tokenizer")
         )
-        if not (tokenizer / "provenance.json").is_file():
-            raise ValueError(
-                "Set voyage.tokenizer to the published tokenizer directory"
-            )
+        from .embedding_readiness import ensure_tokenizer
+
+        ensure_tokenizer(tokenizer)
         step(
             "ready",
             ready,
@@ -968,12 +944,7 @@ def execute(
     timings["publish"] = round(time.perf_counter() - t, 3)
     compact(slot)
     removed = prune_vectors(bundle)
-    prune_legacy(bundle)
-    retained = {bundle["slot"], bundle.get("previous", {}).get("slot")}
-    for name in ("a", "b", "c"):
-        old = STATE / name
-        if name not in retained and old.exists():
-            shutil.rmtree(old)
+    prune_workspaces(bundle)
     result = {
         "success": True,
         "unchanged": False,
