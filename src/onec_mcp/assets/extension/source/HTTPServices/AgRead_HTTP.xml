@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" version="2.20">
+  <HTTPService uuid="0e6e9b77-c2f9-4e1a-a0ea-c22a33f6ee26">
+    <Properties>
+      <ObjectBelonging>Native</ObjectBelonging>
+      <Name>AgRead_HTTP</Name>
+      <Comment>Read-only query endpoint for local agent</Comment>
+      <RootURL>agent</RootURL>
+      <ReuseSessions>DontUse</ReuseSessions>
+      <SessionMaxAge>20</SessionMaxAge>
+    </Properties>
+    <ChildObjects>
+      <URLTemplate uuid="e90aba9d-0ef1-4133-aeec-cbe9078c9ab6">
+        <Properties>
+          <Name>Info</Name>
+          <Template>/info</Template>
+        </Properties>
+        <ChildObjects>
+          <Method uuid="4c14ad30-4270-4a03-b5be-603c483beab5">
+            <Properties>
+              <Name>GET</Name>
+              <HTTPMethod>GET</HTTPMethod>
+              <Handler>InfoGET</Handler>
+            </Properties>
+          </Method>
+        </ChildObjects>
+      </URLTemplate>
+      <URLTemplate uuid="1c5740b5-3fef-44fe-9a38-db51ec413a70">
+        <Properties>
+          <Name>Query</Name>
+          <Template>/query</Template>
+        </Properties>
+        <ChildObjects>
+          <Method uuid="5f8319c2-f0ce-4a4f-ba50-d11c9b246f46">
+            <Properties>
+              <Name>POST</Name>
+              <HTTPMethod>POST</HTTPMethod>
+              <Handler>QueryPOST</Handler>
+            </Properties>
+          </Method>
+        </ChildObjects>
+      </URLTemplate>
+      <URLTemplate uuid="5089b37d-b5ca-569a-83ba-91ec2ae92ee7">
+        <Properties>
+          <Name>ExecuteBSL</Name>
+          <Template>/bsl/execute</Template>
+        </Properties>
+        <ChildObjects>
+          <Method uuid="64636821-b75d-505e-9612-1b66bc7e2665">
+            <Properties>
+              <Name>POST</Name>
+              <HTTPMethod>POST</HTTPMethod>
+              <Handler>ExecuteBSLPOST</Handler>
+            </Properties>
+          </Method>
+        </ChildObjects>
+      </URLTemplate>
+      <URLTemplate uuid="6cfdb0f3-ecba-5378-ae63-27ad8f78e196">
+        <Properties>
+          <Name>OperationStatus</Name>
+          <Template>/bsl/operations/{operation_id}</Template>
+        </Properties>
+        <ChildObjects>
+          <Method uuid="9120077d-9c08-5b69-8eb9-25ebc652bfa8">
+            <Properties>
+              <Name>GET</Name>
+              <HTTPMethod>GET</HTTPMethod>
+              <Handler>OperationStatusGET</Handler>
+            </Properties>
+          </Method>
+        </ChildObjects>
+      </URLTemplate>
+    </ChildObjects>
+  </HTTPService>
+</MetaDataObject>

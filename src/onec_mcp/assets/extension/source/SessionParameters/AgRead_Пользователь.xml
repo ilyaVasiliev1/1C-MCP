@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" version="2.20" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <SessionParameter uuid="f7d48aa5-66eb-5ee4-9363-3910be976daa">
+    <Properties>
+      <ObjectBelonging>Native</ObjectBelonging>
+      <Name>AgRead_Пользователь</Name>
+      <Type>
+        <v8:Type>xs:string</v8:Type>
+        <v8:StringQualifiers>
+          <v8:Length>36</v8:Length>
+          <v8:AllowedLength>Variable</v8:AllowedLength>
+        </v8:StringQualifiers>
+      </Type>
+    </Properties>
+  </SessionParameter>
+</MetaDataObject>

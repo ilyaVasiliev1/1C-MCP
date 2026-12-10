@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" version="2.20">
+<Role uuid="6b061602-fab6-44ab-a678-a4f53b749371"><Properties>
+<ObjectBelonging>Native</ObjectBelonging><Name>AgRead_ИспользованиеСервиса</Name>
+<Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использование HTTP-чтения агента</v8:content></v8:item></Synonym>
+<Comment>Only permission to use two HTTP methods; no data permissions.</Comment>
+</Properties></Role></MetaDataObject>

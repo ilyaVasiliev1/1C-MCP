@@ -1,0 +1,192 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" version="2.20" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <InformationRegister uuid="1b483727-b457-5aa4-8a21-56b219bb1c03">
+    <InternalInfo>
+      <xr:GeneratedType name="InformationRegisterRecord.AgRead_Операции" category="Record">
+        <xr:TypeId>45e954ed-bffc-5fba-812d-8ead9f240b2f</xr:TypeId>
+        <xr:ValueId>fe47c8ef-dedb-5f2f-8344-c8085054e3e7</xr:ValueId>
+      </xr:GeneratedType>
+      <xr:GeneratedType name="InformationRegisterManager.AgRead_Операции" category="Manager">
+        <xr:TypeId>13b1fa09-0b4b-5525-b2df-b4062c058174</xr:TypeId>
+        <xr:ValueId>a3d905f3-ec40-51d7-96dc-6354244b3666</xr:ValueId>
+      </xr:GeneratedType>
+      <xr:GeneratedType name="InformationRegisterSelection.AgRead_Операции" category="Selection">
+        <xr:TypeId>b74daa15-e3fe-589e-abad-3f3073b418cb</xr:TypeId>
+        <xr:ValueId>3de80639-e55a-58c9-a182-fd784657f573</xr:ValueId>
+      </xr:GeneratedType>
+      <xr:GeneratedType name="InformationRegisterList.AgRead_Операции" category="List">
+        <xr:TypeId>41c24f86-e757-5086-b9df-e8fad3c20d6d</xr:TypeId>
+        <xr:ValueId>17649d3c-413f-54d8-be6c-5fc4c87f0a4f</xr:ValueId>
+      </xr:GeneratedType>
+      <xr:GeneratedType name="InformationRegisterRecordSet.AgRead_Операции" category="RecordSet">
+        <xr:TypeId>cd600abe-481b-58e9-9060-9011bf84b8b2</xr:TypeId>
+        <xr:ValueId>fa2f8f79-7e46-5134-acb0-f47ce06dae3c</xr:ValueId>
+      </xr:GeneratedType>
+      <xr:GeneratedType name="InformationRegisterRecordKey.AgRead_Операции" category="RecordKey">
+        <xr:TypeId>502ce2d4-54ae-5df4-91f1-69535a46e01a</xr:TypeId>
+        <xr:ValueId>7e59baf7-aa7b-563a-b738-f146a6c9884a</xr:ValueId>
+      </xr:GeneratedType>
+      <xr:GeneratedType name="InformationRegisterRecordManager.AgRead_Операции" category="RecordManager">
+        <xr:TypeId>7f4a1765-aa84-5e15-86db-2aadac5fef97</xr:TypeId>
+        <xr:ValueId>0e817bab-96c1-5e53-bc6b-c661d56f26e7</xr:ValueId>
+      </xr:GeneratedType>
+    </InternalInfo>
+    <Properties>
+      <ObjectBelonging>Native</ObjectBelonging>
+      <Name>AgRead_Операции</Name>
+      <UseStandardCommands>false</UseStandardCommands>
+      <EditType>InDialog</EditType>
+      <InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity>
+      <WriteMode>Independent</WriteMode>
+      <DataLockControlMode>Managed</DataLockControlMode>
+    </Properties>
+    <ChildObjects>
+      <Dimension uuid="6c8f03c9-8a1c-51d6-ad12-df8c274d411c">
+        <Properties>
+          <Name>Пользователь</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>36</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>Index</Indexing>
+          <Master>false</Master>
+          <MainFilter>true</MainFilter>
+          <DenyIncompleteValues>true</DenyIncompleteValues>
+        </Properties>
+      </Dimension>
+      <Dimension uuid="bc695f75-b1e9-5139-82aa-60baebba44b8">
+        <Properties>
+          <Name>Операция</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>36</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>Index</Indexing>
+          <Master>false</Master>
+          <MainFilter>true</MainFilter>
+          <DenyIncompleteValues>true</DenyIncompleteValues>
+        </Properties>
+      </Dimension>
+      <Resource uuid="1f1c67dd-17cb-5336-b89b-194052196f78">
+        <Properties>
+          <Name>ХешЗапроса</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>64</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="4099e5ba-5dc1-5da7-b188-0ec4bca7f3f6">
+        <Properties>
+          <Name>ХешКода</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>64</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="732fe6eb-bc28-588b-80cb-ff3fbe565bcb">
+        <Properties>
+          <Name>Режим</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>10</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="77d72fbc-22d6-5876-8c27-883a2306682d">
+        <Properties>
+          <Name>Состояние</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>16</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="ef745d96-516a-5fdc-b76a-1af544a6f711">
+        <Properties>
+          <Name>РезультатJSON</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>0</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="bd511603-d4a9-5dbf-8a8f-77d8d41d203c">
+        <Properties>
+          <Name>Ошибка</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>700</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="3c3411fa-c5e1-559a-aed1-d63ed664f33b">
+        <Properties>
+          <Name>Начало</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>32</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+      <Resource uuid="0cdfe7d5-efad-5c20-b1b4-96cfd3b49205">
+        <Properties>
+          <Name>Завершение</Name>
+          <Type>
+            <v8:Type>xs:string</v8:Type>
+            <v8:StringQualifiers>
+              <v8:Length>32</v8:Length>
+              <v8:AllowedLength>Variable</v8:AllowedLength>
+            </v8:StringQualifiers>
+          </Type>
+          <FillChecking>DontCheck</FillChecking>
+          <Indexing>DontIndex</Indexing>
+        </Properties>
+      </Resource>
+    </ChildObjects>
+  </InformationRegister>
+</MetaDataObject>

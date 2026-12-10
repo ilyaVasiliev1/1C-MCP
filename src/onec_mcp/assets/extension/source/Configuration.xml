@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" version="2.20">
+  <Configuration uuid="fed564a5-63f5-4f00-bdbf-78472eb9cecf">
+    <InternalInfo>
+      <xr:ContainedObject>
+        <xr:ClassId>9cd510cd-abfc-11d4-9434-004095e12fc7</xr:ClassId>
+        <xr:ObjectId>f10cab97-593b-477d-a084-8d31b8e2d328</xr:ObjectId>
+      </xr:ContainedObject>
+      <xr:ContainedObject>
+        <xr:ClassId>9fcd25a0-4822-11d4-9414-008048da11f9</xr:ClassId>
+        <xr:ObjectId>2c10bcad-c444-410c-be4b-cf070e1cafc2</xr:ObjectId>
+      </xr:ContainedObject>
+      <xr:ContainedObject>
+        <xr:ClassId>e3687481-0a87-462c-a166-9f34594f9bba</xr:ClassId>
+        <xr:ObjectId>3f07dae8-a6f4-4401-bb98-38f757c6b66b</xr:ObjectId>
+      </xr:ContainedObject>
+      <xr:ContainedObject>
+        <xr:ClassId>9de14907-ec23-4a07-96f0-85521cb6b53b</xr:ClassId>
+        <xr:ObjectId>07848bb4-1db1-4fb9-858e-dfa09ea45f92</xr:ObjectId>
+      </xr:ContainedObject>
+      <xr:ContainedObject>
+        <xr:ClassId>51f2d5d8-ea4d-4064-8892-82951750031e</xr:ClassId>
+        <xr:ObjectId>7364a6f9-2a05-413f-b549-fac690587f46</xr:ObjectId>
+      </xr:ContainedObject>
+      <xr:ContainedObject>
+        <xr:ClassId>e68182ea-4237-4383-967f-90c1e3370bc7</xr:ClassId>
+        <xr:ObjectId>851fbaa1-901a-4a69-b787-de049a6f2dd0</xr:ObjectId>
+      </xr:ContainedObject>
+      <xr:ContainedObject>
+        <xr:ClassId>fb282519-d103-4dd3-bc12-cb271d631dfc</xr:ClassId>
+        <xr:ObjectId>3b9d556a-ed16-468a-a6e8-4ead64b40601</xr:ObjectId>
+      </xr:ContainedObject>
+    </InternalInfo>
+    <Properties>
+      <ObjectBelonging>Adopted</ObjectBelonging>
+      <Name>AgentReadHTTP</Name>
+      <Synonym />
+      <Comment />
+      <ConfigurationExtensionPurpose>AddOn</ConfigurationExtensionPurpose>
+      <KeepMappingToExtendedConfigurationObjectsByIDs>true</KeepMappingToExtendedConfigurationObjectsByIDs>
+      <NamePrefix>AgRead_</NamePrefix>
+      <ConfigurationExtensionCompatibilityMode>Version8_3_24</ConfigurationExtensionCompatibilityMode>
+      <ScriptVariant>Russian</ScriptVariant>
+      <DefaultRoles />
+      <Vendor />
+      <Version>0.4.2</Version>
+      <BriefInformation />
+      <DetailedInformation />
+      <Copyright />
+      <VendorInformationAddress />
+      <ConfigurationInformationAddress />
+    </Properties>
+    <ChildObjects>
+      <HTTPService>AgRead_HTTP</HTTPService>
+      <Role>AgRead_ИспользованиеСервиса</Role>
+      <InformationRegister>AgRead_Операции</InformationRegister>
+      <SessionParameter>AgRead_Пользователь</SessionParameter>
+    </ChildObjects>
+  </Configuration>
+</MetaDataObject>

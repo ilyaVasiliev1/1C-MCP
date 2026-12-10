@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Rights xmlns="http://v8.1c.ru/8.2/roles" version="2.20">
+  <setForNewObjects>false</setForNewObjects>
+  <setForAttributesByDefault>false</setForAttributesByDefault>
+  <independentRightsOfChildObjects>false</independentRightsOfChildObjects>
+  <object>
+    <name>HTTPService.AgRead_HTTP.URLTemplate.Info.Method.GET</name>
+    <right>
+      <name>Use</name>
+      <value>true</value>
+    </right>
+  </object>
+  <object>
+    <name>HTTPService.AgRead_HTTP.URLTemplate.Query.Method.POST</name>
+    <right>
+      <name>Use</name>
+      <value>true</value>
+    </right>
+  </object>
+  <object>
+    <name>HTTPService.AgRead_HTTP.URLTemplate.ExecuteBSL.Method.POST</name>
+    <right>
+      <name>Use</name>
+      <value>true</value>
+    </right>
+  </object>
+  <object>
+    <name>HTTPService.AgRead_HTTP.URLTemplate.OperationStatus.Method.GET</name>
+    <right>
+      <name>Use</name>
+      <value>true</value>
+    </right>
+  </object>
+  <object>
+    <name>InformationRegister.AgRead_Операции</name>
+    <right>
+      <name>Read</name>
+      <value>true</value>
+      <restrictionByCondition>
+        <condition>ГДЕ Пользователь = &amp;AgRead_Пользователь</condition>
+      </restrictionByCondition>
+    </right>
+    <right>
+      <name>Insert</name>
+      <value>true</value>
+      <restrictionByCondition>
+        <condition>ГДЕ Пользователь = &amp;AgRead_Пользователь</condition>
+      </restrictionByCondition>
+    </right>
+    <right>
+      <name>Update</name>
+      <value>true</value>
+      <restrictionByCondition>
+        <condition>ГДЕ Пользователь = &amp;AgRead_Пользователь</condition>
+      </restrictionByCondition>
+    </right>
+  </object>
+  <object>
+    <name>SessionParameter.AgRead_Пользователь</name>
+    <right>
+      <name>Get</name>
+      <value>true</value>
+    </right>
+    <right>
+      <name>Set</name>
+      <value>true</value>
+    </right>
+  </object>
+</Rights>
