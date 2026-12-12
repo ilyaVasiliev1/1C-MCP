@@ -1,0 +1,8 @@
+Metadata category mapping and BSL scanner adapted from ROCTUP/1c-mcp-metacode.
+Sources: app/xml_metadata/folder_map.py and the BSL scanner.
+Commit: 8b7fdf36b81b7c4d765f05e7573bd3cdc1555a8c
+License: GNU AGPL-3.0; see LICENSE.metacode in this directory.
+
+help_*.py adapted from IElagin/mcp-1c-syntax-assistant, MIT.
+See LICENSE.syntax-assistant and NOTICE.syntax-assistant in this directory.
+The proprietary 1C reference books are not distributed with this package.

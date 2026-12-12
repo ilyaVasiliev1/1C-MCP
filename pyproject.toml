@@ -3,25 +3,32 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "onec-mcp"
+name = "mcp_1c"
 version = "0.2.0"
 description = "Prepared 1C knowledge search, live queries and BSL execution"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-only"
-dependencies = ["mcp>=1.30,<2", "numpy>=2,<3", "pydantic>=2.10,<3"]
+dependencies = [
+    "mcp>=1.30,<2",
+    "numpy>=2,<3",
+    "pydantic>=2.10,<3",
+    "beautifulsoup4>=4.12,<5",
+    "psutil>=6,<8",
+    "snowballstemmer>=3,<4",
+]
 
 [project.urls]
 Repository = "https://github.com/ilyaVasiliev1/1C-MCP"
 
 [project.optional-dependencies]
-dev = ["build>=1.2,<2", "pyyaml>=6,<7", "ruff>=0.15,<1"]
+dev = ["build>=1.2,<2", "ruff>=0.15,<1"]
 
 [project.scripts]
-onec-mcp = "onec_mcp.cli:main"
+mcp_1c = "mcp_1c.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-onec_mcp = ["assets/**/*", "vendor/LICENSE*", "vendor/NOTICE*"]
+mcp_1c = ["assets/**/*", "vendor/LICENSE*", "vendor/NOTICE*"]

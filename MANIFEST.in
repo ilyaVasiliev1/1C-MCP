@@ -1,1 +1,13 @@
-prune deferred
+include config.example.toml
+include AGENTS.md
+recursive-include docs *.md
+exclude settings.toml
+exclude settings.*.toml
+exclude .env .env.*
+prune 1c
+prune .venv
+prune .git
+prune .ruff_cache
+prune build
+prune dist
+global-exclude __pycache__ *.py[cod] .DS_Store *.1CD *.1cd *.dt *.cf *.cfu *.hbk *.sqlite *.sqlite-* *.npy *.f32 *.pem *.key *.p12 *.pfx

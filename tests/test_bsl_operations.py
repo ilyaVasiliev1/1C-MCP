@@ -6,14 +6,14 @@ import tempfile
 from unittest.mock import Mock
 import uuid
 
-from onec_mcp.bsl_operations import (
+from mcp_1c.bsl_operations import (
     BSLOperations,
     ExecutionIntegration,
     OperationJournal,
     canonical_code,
     parameters_json,
 )
-from onec_mcp.live_1c import Live1CError
+from mcp_1c.live_1c import Live1CError
 
 
 class BSLOperationTests(unittest.TestCase):

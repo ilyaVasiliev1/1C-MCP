@@ -4,11 +4,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import tempfile
+import tomllib
 import threading
 import unittest
 from unittest.mock import patch
 
-from onec_mcp.live_1c import (
+from mcp_1c import settings as config
+from mcp_1c.live_1c import (
     Live1C,
     Live1CError,
     validate_settings,
@@ -23,6 +25,7 @@ class LiveReaderTests(unittest.TestCase):
         self.seen = []
         seen = self.seen
         self.response = None
+        self.limit_headers = []
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -36,6 +39,7 @@ class LiveReaderTests(unittest.TestCase):
                 self.respond()
 
             def respond(self):
+                owner.limit_headers.append(self.headers.get("X-Agent-Limits"))
                 seen.append(
                     (
                         self.path,
@@ -58,18 +62,15 @@ class LiveReaderTests(unittest.TestCase):
         self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.http.serve_forever, daemon=True)
         self.thread.start()
-        self.path = Path(self.tmp.name) / "credentials.json"
-        self.path.write_text(
-            json.dumps(
-                {
-                    "base_url": f"http://127.0.0.1:{self.http.server_port}/unf/hs/agent",
-                    "username": "reader",
-                    "password": "private-test-password",
-                }
-            ),
-            encoding="utf-8",
+        self.path = Path(self.tmp.name) / "settings.toml"
+        save_settings(
+            self.path,
+            {
+                "base_url": f"http://127.0.0.1:{self.http.server_port}/unf/hs/agent",
+                "username": "reader",
+                "password": "private-test-password",
+            },
         )
-        self.path.chmod(0o600)
         self.client = Live1C(self.path, timeout=2)
 
     def tearDown(self):
@@ -93,13 +94,98 @@ class LiveReaderTests(unittest.TestCase):
         self.assertIn("401", str(err.exception))
         self.assertNotIn("private-test-password", str(err.exception))
 
+    def set_options(self, **options):
+        values = tomllib.loads(self.path.read_text())
+        values["onec"].update(options)
+        config.save_values(self.path, values)
+
+    def test_custom_server_limits_are_sent_and_capability_is_checked_once(self):
+        self.set_options(query_max_rows=350, query_max_chars=30000)
+        self.response = (200, {"ok": True, "limits_protocol": 1, "rows": []})
+        self.client.query("ВЫБРАТЬ 1 КАК Значение", {}, 350)
+        self.assertEqual(
+            [x[0] for x in self.seen], ["/unf/hs/agent/info", "/unf/hs/agent/query"]
+        )
+        profile = json.loads(self.limit_headers[1])
+        self.assertEqual(profile["query_max_rows"], 350)
+        self.assertEqual(profile["query_max_chars"], 30000)
+        self.assertEqual(json.loads(self.seen[1][2])["max_rows"], 350)
+        self.client.query("ВЫБРАТЬ 1 КАК Значение", {}, 350)
+        self.assertEqual(len(self.seen), 3)
+
+    def test_old_extension_rejects_custom_limits_before_execution(self):
+        from mcp_1c.bsl_operations import BSLOperations
+        import uuid
+
+        self.set_options(bsl_result_max_chars=100)
+        self.response = (200, {"ok": True, "extension_version": "0.4.2"})
+        with self.assertRaises(Live1CError) as error:
+            BSLOperations(self.client).execute("Результат = 1;", str(uuid.uuid4()))
+        self.assertEqual(error.exception.code, "LIMITS_UNSUPPORTED")
+        self.assertFalse(error.exception.uncertain)
+        self.assertEqual([x[0] for x in self.seen], ["/unf/hs/agent/info"])
+
+    def test_failed_capability_check_does_not_mark_execution_unknown(self):
+        from mcp_1c.bsl_operations import BSLOperations
+        import uuid
+
+        self.set_options(bsl_max_chars=25000)
+        with patch.object(
+            self.client,
+            "info",
+            side_effect=Live1CError("timeout", uncertain=True, code="CONNECTION_ERROR"),
+        ):
+            with self.assertRaises(Live1CError) as error:
+                BSLOperations(self.client).execute("Результат = 1;", str(uuid.uuid4()))
+        self.assertFalse(error.exception.uncertain)
+        self.assertFalse(self.seen)
+
+    def test_response_limit_and_timeouts_are_client_settings(self):
+        import uuid
+
+        self.set_options(
+            response_max_bytes=128,
+            request_timeout_seconds=0.5,
+            status_timeout_seconds=0.25,
+        )
+        client = Live1C(self.path)
+        with patch("mcp_1c.live_1c.http.client.HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'{"ok":true}'
+            client.info()
+            self.assertEqual(connection.call_args.kwargs["timeout"], 0.5)
+            response.read.assert_called_with(129)
+            client._request("GET", "bsl/operations/" + str(uuid.uuid4()))
+            self.assertEqual(connection.call_args.kwargs["timeout"], 0.25)
+            response.read.return_value = b"x" * 129
+            with self.assertRaisesRegex(Live1CError, "128 bytes"):
+                client.info()
+
+    def test_configured_length_limits_apply_to_query_and_bsl(self):
+        from mcp_1c.bsl_operations import BSLOperations
+        import uuid
+
+        self.set_options(query_max_chars=10)
+        with self.assertRaisesRegex(Live1CError, "1..10"):
+            self.client.query("ВЫБРАТЬ 1 КАК Значение", {})
+        self.assertFalse(self.seen)
+        self.set_options(query_max_chars=20000, bsl_max_chars=25000)
+        self.response = (
+            200,
+            {"ok": True, "limits_protocol": 1, "status": "succeeded", "result": 42},
+        )
+        code = "Результат = 42; //" + "x" * 21000
+        BSLOperations(self.client).execute(code, str(uuid.uuid4()))
+        self.assertEqual(json.loads(self.seen[-1][2])["code"], code)
+
     def test_no_network_for_unsafe_endpoint_or_write_request(self):
         with self.assertRaises(Live1CError):
             self.client.query("UPDATE Something SET x=1")
         self.assertFalse(self.seen)
-        content = json.loads(self.path.read_text(encoding="utf-8"))
+        content = read_settings(self.path)
         content["base_url"] = "http://user:secret@example.com/unf/hs/agent"
-        self.path.write_text(json.dumps(content), encoding="utf-8")
+        config.save_onec(self.path, content)
         with self.assertRaises(Live1CError):
             self.client.info()
         self.assertFalse(self.seen)
@@ -107,10 +193,10 @@ class LiveReaderTests(unittest.TestCase):
     def test_https_profiles_use_certificate_verification_and_default_port(self):
         import ssl
 
-        content = json.loads(self.path.read_text(encoding="utf-8"))
+        content = read_settings(self.path)
         content["base_url"] = "https://erp.example.test/company/hs/agent/"
-        self.path.write_text(json.dumps(content), encoding="utf-8")
-        with patch("onec_mcp.live_1c.http.client.HTTPSConnection") as connection:
+        config.save_onec(self.path, content)
+        with patch("mcp_1c.live_1c.http.client.HTTPSConnection") as connection:
             response = connection.return_value.getresponse.return_value
             response.status = 200
             response.read.return_value = b'{"ok":true}'
@@ -165,7 +251,7 @@ class LiveReaderTests(unittest.TestCase):
         self.assertFalse(self.seen)
 
     def test_execution_server_failure_retains_operation_id_without_retry(self):
-        from onec_mcp.bsl_operations import BSLOperations
+        from mcp_1c.bsl_operations import BSLOperations
         import uuid
 
         self.response = (
@@ -180,7 +266,7 @@ class LiveReaderTests(unittest.TestCase):
         self.assertFalse(value["retry_allowed"])
 
     def test_admission_rejection_reports_reason_and_is_not_uncertain(self):
-        from onec_mcp.bsl_operations import BSLOperations
+        from mcp_1c.bsl_operations import BSLOperations
         import uuid
 
         self.response = (
@@ -199,3 +285,22 @@ class LiveReaderTests(unittest.TestCase):
         self.assertIn("403", str(error.exception))
         self.assertFalse(error.exception.uncertain)
         self.assertEqual(len(self.seen), 1)
+
+    def test_default_client_uses_profile_loaded_after_import(self):
+        previous = config.CONFIG_PATH
+        original = __import__("http.client", fromlist=["HTTPConnection"]).HTTPConnection
+
+        def connect(host, port=None, **kwargs):
+            self.assertEqual((host, port), ("127.0.0.1", self.http.server_port))
+            return original(host, port, **kwargs)
+
+        try:
+            config.load(self.path)
+            with patch(
+                "mcp_1c.live_1c.http.client.HTTPConnection", side_effect=connect
+            ):
+                value = Live1C().query("ВЫБРАТЬ 42 КАК value", {})
+            self.assertEqual(value["rows"], [{"value": 42}])
+            self.assertEqual(len(self.seen), 1)
+        finally:
+            config.load(previous)

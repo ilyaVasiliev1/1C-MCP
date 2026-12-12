@@ -7,11 +7,11 @@ from unittest.mock import patch
 
 import numpy as np
 
-from onec_mcp.graph_context import expand
-from onec_mcp.query_embeddings import QueryEncoder, QueryEmbeddingUnavailable
-from onec_mcp.search import Search
-from onec_mcp.search_common import fusion, identifier
-from onec_mcp.voyage import DIMENSIONS
+from mcp_1c.graph_context import expand
+from mcp_1c.query_embeddings import QueryEncoder, QueryEmbeddingUnavailable
+from mcp_1c.search import Search
+from mcp_1c.search_common import fusion, identifier
+from mcp_1c.voyage import DIMENSIONS
 
 
 def fixture(root):
@@ -114,7 +114,7 @@ def fixture(root):
     np.save(index / "vectors.npy", m)
     ready = root / "ready.json"
     ready.write_text(json.dumps({"graph": {"build_id": "test"}}), encoding="utf-8")
-    from onec_mcp.voyage import MODEL
+    from mcp_1c.voyage import MODEL
 
     (index / "manifest.json").write_text(
         json.dumps(
@@ -144,6 +144,11 @@ class UnifiedSearchTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.index = fixture(Path(self.tmp.name))
+        self.storage_patch = patch(
+            "mcp_1c.search.settings.data_dir", return_value=Path(self.tmp.name)
+        )
+        self.storage_patch.start()
+        self.addCleanup(self.storage_patch.stop)
         self.s = Search(self.index)
 
     def tearDown(self):
@@ -225,13 +230,13 @@ class UnifiedSearchTests(unittest.TestCase):
 
 
 class QueryBudgetTests(unittest.TestCase):
-    @patch("onec_mcp.query_embeddings.settings.embedding_allowed", return_value=True)
+    @patch("mcp_1c.query_embeddings.settings.embedding_allowed", return_value=True)
     def test_no_query_cache_and_unknown_reservation(self, _allowed):
         with tempfile.TemporaryDirectory() as tmp:
             path = fixture(Path(tmp))
             e = QueryEncoder(path)
             with patch(
-                "onec_mcp.query_embeddings.embed",
+                "mcp_1c.query_embeddings.embed",
                 return_value=(
                     [np.ones(DIMENSIONS).tolist()],
                     {"tokens": 5, "seconds": 0.1},
@@ -254,7 +259,7 @@ class QueryBudgetTests(unittest.TestCase):
                     10,
                 )
             before = e.remaining()
-            with patch("onec_mcp.query_embeddings.embed", side_effect=TimeoutError):
+            with patch("mcp_1c.query_embeddings.embed", side_effect=TimeoutError):
                 with self.assertRaises(QueryEmbeddingUnavailable):
                     e.encode("другой пример")
             self.assertLess(e.remaining(), before)
@@ -262,7 +267,7 @@ class QueryBudgetTests(unittest.TestCase):
                 "INSERT INTO attempts(state,reservation) VALUES ('unknown',10000)"
             )
             e.db.commit()
-            with patch("onec_mcp.query_embeddings.embed") as call:
+            with patch("mcp_1c.query_embeddings.embed") as call:
                 with self.assertRaises(QueryEmbeddingUnavailable):
                     e.encode("лимит")
                 call.assert_not_called()
@@ -286,7 +291,7 @@ class GraphContextTests(unittest.TestCase):
                 for node in params["ids"]
             ]
 
-        with patch("onec_mcp.graph_context.query", side_effect=q):
+        with patch("mcp_1c.graph_context.query", side_effect=q):
             result = expand(["a"], depth=5, max_nodes=2, max_edges=3)
         self.assertEqual(len(result["edges"]), 2)
         self.assertEqual(result["edges"][0]["evidence_count"], 3)
@@ -303,7 +308,7 @@ class GraphContextTests(unittest.TestCase):
             "evidence": [],
             "evidence_count": 1,
         }
-        with patch("onec_mcp.graph_context.query", return_value=[row]):
+        with patch("mcp_1c.graph_context.query", return_value=[row]):
             r = expand(["child"], depth=1)
         self.assertEqual(r["nodes"][0]["node_id"], "parent")
         self.assertEqual(

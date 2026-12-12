@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 class HTTPServiceRoleTests(unittest.TestCase):
     def test_http_methods_and_only_scoped_technical_data_permissions(self):
-        from onec_mcp.settings import assets
+        from mcp_1c.settings import assets
 
         root = assets() / "extension/source"
         md = {"m": "http://v8.1c.ru/8.3/MDClasses"}

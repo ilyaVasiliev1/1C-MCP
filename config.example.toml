@@ -1,15 +1,65 @@
 [paths]
-workspace = "./workspace"
-connection = "./workspace/.secrets/live-1c.json"
-index = "/absolute/path/to/prepared/index"
+data_dir = "./1c"
+
+[onec]
+url = "https://HOST/BASE/hs/agent"
+username = ""
+password = ""
+# ca_file = "./1c/certificates/company.pem"
+# Live query/BSL limits. Character counts and UTF-8 byte counts are separate.
+query_max_rows = 200
+query_max_chars = 20000
+bsl_max_chars = 20000
+query_request_max_bytes = 65536
+bsl_request_max_bytes = 131072
+response_max_bytes = 2097152
+bsl_result_max_chars = 500000
+# Client HTTP waiting time; it does not cancel 1C execution.
+request_timeout_seconds = 60
+status_timeout_seconds = 10
+
+[export]
+# Set through select-base. HTTP [onec] credentials are independent.
+database_path = ""
+binary = ""
+username = ""
+password = ""
+threads = 4
+timeout_seconds = 300
 
 [neo4j]
 url = "http://127.0.0.1:17474"
 database = "neo4j"
-credentials = "./workspace/.secrets/neo4j_auth"
+username = "neo4j"
+password = ""
+# Local managed import. Derived Compose files are written inside data_dir/neo4j.
+project = "mcp_1c"
+bolt_port = 17687
+memory_mb = 4096
+threads = 2
+import_timeout_seconds = 1800
+startup_timeout_seconds = 180
+# Delta publication: timeout per HTTP request; maximum serialized patch size.
+update_timeout_seconds = 120
+update_max_patch_mb = 64
 
 [voyage]
 model = "voyage-4-lite"
+document_model = "voyage-4-lite"
 dimensions = 1024
 queries_enabled = false
-# key_file = "./workspace/.secrets/voyage_api_key"
+query_token_budget = 0
+query_timeout_seconds = 8
+documents_enabled = false
+# Per document operation. 0 blocks new document API requests; cached vectors still work.
+document_token_budget = 0
+rerank_model = "rerank-3-lite"
+rerank_token_budget = 0
+api_key = ""
+
+[search]
+fusion = "cc"
+fusion_alpha = 0.75
+rerank_enabled = false
+rerank_timeout_seconds = 5
+prefetch_vectors = true
