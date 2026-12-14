@@ -16,7 +16,7 @@ from .common import file_lock, write_json_atomic
 from .embeddings import embed_graph
 from .neo4j_update import current_summary, parent_marker, update_graph
 from .runtime_pack import inspect_index, size
-from .search_index import build_index
+from .search_index import build_index, compact_vectors
 
 
 def directory():
@@ -270,6 +270,19 @@ def _apply(ticket, allow_api=False):
                     return fail("invalid")
                 space(
                     size(packet)
+                    + (
+                        0
+                        if data["phase"] == "verify"
+                        else max(
+                            (
+                                p.stat().st_size
+                                for p in (root / "processing/search").glob(
+                                    "vectors*.f32"
+                                )
+                            ),
+                            default=0,
+                        )
+                    )
                     + max(
                         512 * 1024**2, int(settings.get("maintenance.reserve_bytes", 0))
                     )
@@ -343,6 +356,9 @@ def _apply(ticket, allow_api=False):
                         publish=True,
                     )["success"]:
                         return fail("maintenance")
+                    phase("compact")
+                if data["phase"] == "compact":
+                    data["retiredVectors"] = compact_vectors(root / "processing/search")
                     phase("verify")
                 if data["phase"] != "verify":
                     return fail("invalid")
@@ -361,6 +377,16 @@ def _apply(ticket, allow_api=False):
             return data
         except NeedsVectors:
             return fail("pending")
+        except RuntimeError as err:
+            if "Document embedding failed" in str(err):
+                from .runtime_pack import reader
+
+                with reader(root / "processing/embeddings/embeddings.sqlite") as db:
+                    row = db.execute(
+                        "SELECT error FROM attempts ORDER BY id DESC LIMIT 1"
+                    ).fetchone()
+                return fail("voyage403" if row and row[0] == "HTTP 403" else "voyage")
+            return fail("maintenance")
         except BufferError:
             return fail("space")
         except Exception:  # noqa: BLE001 - never expose connection strings to status clients

@@ -41,6 +41,7 @@ class Maintenance(unittest.TestCase):
 
         self.update = mock("update_graph", side_effect=update)
         self.embed = mock("embed_graph", return_value={"success": True})
+        mock("compact_vectors", return_value=0)
         self.index = mock("build_index", return_value={"success": True})
         self.ticket = m.stage([str(self.src)])["ticket"]
 

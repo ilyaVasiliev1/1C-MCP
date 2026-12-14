@@ -1,23 +1,27 @@
 """Self-contained SQLite search index; full build and transactional delta patch."""
 
-from contextlib import closing
 import json
 import os
-from pathlib import Path
 import sqlite3
 import time
 import uuid
+from contextlib import closing
+from pathlib import Path
 
 from . import settings
-from .common import json_text, qname, file_lock, write_json_atomic
+from .common import file_lock, json_text, qname, write_json_atomic
 from .embedding_texts import caption
-from .embeddings import meta as embedding_meta, vector_bytes
-from .lexical import profile as lexical_profile, projection
+from .embeddings import meta as embedding_meta
+from .embeddings import vector_bytes
+from .lexical import profile as lexical_profile
+from .lexical import projection
 from .neo4j import graph_lock
 from .neo4j_update import current_summary
 from .search_common import identifier
-from .voyage import MODEL, DIMENSIONS, COMPATIBLE_MODELS
 from .search_vectors import VectorWriter
+from .voyage import COMPATIBLE_MODELS, DIMENSIONS, MODEL
+
+MATRIX_FILES = ("vectors.f32", "vectors.next.f32")
 
 FORMAT = 3
 
@@ -401,8 +405,11 @@ def build_index(embeddings, *, output=None, graph=None, mode="full", publish=Fal
             seq = (prior["seq"] + 1) if prior else 1
             topics = reference_topics(info)
             changes = dict(documents=0, deleted_documents=0)
+            matrix_file = prior["vector_file"] if prior else "vectors.f32"
+            if matrix_file not in MATRIX_FILES:
+                raise ValueError("Unexpected vector file")
             writer = VectorWriter(
-                output / "vectors.f32", prior["vector_rows"] if prior else 1
+                output / matrix_file, prior["vector_rows"] if prior else 1
             )
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -481,7 +488,7 @@ def build_index(embeddings, *, output=None, graph=None, mode="full", publish=Fal
                 db.execute("INSERT INTO lexical(lexical) VALUES ('integrity-check')")
                 value = dict(
                     ready=True,
-                    vector_file="vectors.f32",
+                    vector_file=matrix_file,
                     vector_rows=writer.rows,
                     generation=uuid.uuid4().hex,
                     seq=seq,
@@ -531,3 +538,115 @@ def build_index(embeddings, *, output=None, graph=None, mode="full", publish=Fal
     )
     write_json_atomic(output / "build-summary.json", result)
     return result
+
+
+def compact_vectors(output, *, publish=True):
+    """Run after a managed update, while new calls are gated. SQLite selects the live file."""
+    import shutil
+
+    from .search_vectors import ROW_BYTES
+
+    output = Path(output).resolve()
+    with (
+        file_lock(output / ".lock", label="Search index"),
+        graph_lock(exclusive=True),
+        closing(sqlite3.connect(output / "index.sqlite")) as db,
+    ):
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA synchronous=FULL")
+        db.execute("BEGIN IMMEDIATE")
+        info = state(db)
+        if not info or not info.get("ready") or info["vector_file"] not in MATRIX_FILES:
+            raise ValueError("Unexpected search matrix")
+        old = output / info["vector_file"]
+        new = output / next(name for name in MATRIX_FILES if name != old.name)
+        rows = info["vector_rows"]
+        if old.stat().st_size < rows * ROW_BYTES:
+            raise ValueError("Incomplete matrix")
+        if db.execute(
+            "SELECT 1 FROM vectors WHERE id<1 OR id>=? LIMIT 1", (rows,)
+        ).fetchone():
+            raise ValueError("Invalid vector id")
+        live = db.execute("SELECT count(DISTINCT vector_id) FROM chunks").fetchone()[0]
+        if (
+            live
+            != db.execute("SELECT count(*) FROM vectors WHERE active=1").fetchone()[0]
+            or db.execute(
+                "SELECT 1 FROM chunks c LEFT JOIN vectors v ON c.vector_id=v.id WHERE v.active IS NOT 1 LIMIT 1"
+            ).fetchone()
+        ):
+            raise ValueError("Inconsistent vector references")
+        retired = rows - live - 1
+        if not retired:
+            db.rollback()
+            manifest(db, output)
+            if publish:
+                publish_index(output)
+            new.unlink(missing_ok=True)
+            return 0
+        if not live:
+            raise ValueError("Refusing to empty matrix")
+        new.unlink(missing_ok=True)
+        if shutil.disk_usage(output).free < (live + 1) * ROW_BYTES + 256 * 1024**2:
+            raise BufferError("Insufficient space for vector maintenance")
+        try:
+            db.execute("DELETE FROM vectors WHERE active=0")
+            db.execute("PRAGMA defer_foreign_keys=ON")
+            # Move only the tail into holes. Documents, chunks and their scores stay unchanged.
+            tail = [
+                r[0]
+                for r in db.execute(
+                    "SELECT id FROM vectors WHERE id>? ORDER BY id", (live,)
+                )
+            ]
+            used = bytearray(live + 1)
+            for (i,) in db.execute("SELECT id FROM vectors WHERE id<=?", (live,)):
+                used[i] = 1
+            with old.open("rb") as src, new.open("xb") as dst:
+                remaining = (live + 1) * ROW_BYTES
+                while remaining:
+                    data = src.read(min(remaining, 4 * 1024**2))
+                    if not data:
+                        raise ValueError("Truncated matrix")
+                    dst.write(data)
+                    remaining -= len(data)
+                holes = (i for i in range(1, live + 1) if not used[i])
+                for i, j in zip(tail, holes, strict=True):
+                    src.seek(i * ROW_BYTES)
+                    row = src.read(ROW_BYTES)
+                    if len(row) != ROW_BYTES:
+                        raise ValueError("Missing live vector")
+                    dst.seek(j * ROW_BYTES)
+                    dst.write(row)
+                    db.execute("UPDATE vectors SET id=? WHERE id=?", (j, i))
+                    db.execute(
+                        "UPDATE chunks SET vector_id=? WHERE vector_id=?", (j, i)
+                    )
+                dst.flush()
+                os.fsync(dst.fileno())
+            if os.name == "posix":
+                fd = os.open(output, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            if db.execute("PRAGMA foreign_key_check").fetchone():
+                raise ValueError("Broken compacted references")
+            db.execute("DELETE FROM vector_changes")
+            info.update(
+                vector_file=new.name, vector_rows=live + 1, generation=uuid.uuid4().hex
+            )
+            db.execute(
+                "UPDATE meta SET value=? WHERE key='current'", (json_text(info),)
+            )
+            db.commit()
+        except BaseException:
+            db.rollback()
+            if state(db)["vector_file"] == old.name:
+                new.unlink(missing_ok=True)
+            raise
+        manifest(db, output)
+        if publish:
+            publish_index(output)
+        old.unlink(missing_ok=True)
+        return retired

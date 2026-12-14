@@ -4,13 +4,13 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
+import test_embeddings
 
 from mcp_1c import settings
+from mcp_1c.lexical import expand, query_expression, stem
 from mcp_1c.search import Search
-from mcp_1c.search_index import build_index, state, publish_index
-from mcp_1c.lexical import query_expression, stem, expand
 from mcp_1c.search_common import identifier
-import test_embeddings
+from mcp_1c.search_index import build_index, publish_index, state
 
 
 class SearchIndexTests(unittest.TestCase):
@@ -113,6 +113,58 @@ class SearchIndexTests(unittest.TestCase):
         self.assertTrue(
             build_index(self.f.output, output=self.index, mode="delta")["success"]
         )
+
+    def test_compact_retired_rows_preserves_live_payloads_and_reader(self):
+        from mcp_1c.search_index import compact_vectors
+        from mcp_1c.search_vectors import ROW_BYTES
+
+        def snapshot():
+            current = state(self.s.db)
+            matrix = (self.index / current["vector_file"]).read_bytes()
+            return {
+                k: matrix[i * ROW_BYTES : (i + 1) * ROW_BYTES]
+                for k, i in self.s.db.execute(
+                    "SELECT c.original_id,c.vector_id FROM chunks c"
+                )
+            }
+
+        for i in [3, 4]:
+            self.update(f"Процедура Работа() Экспорт\n X = {i};\nКонецПроцедуры\n")
+            build_index(self.f.output, output=self.index, mode="delta")
+            before = snapshot()
+            old = state(self.s.db)
+            with patch(
+                "mcp_1c.search_index.os.fsync", side_effect=OSError("test failure")
+            ):
+                with self.assertRaises(OSError):
+                    compact_vectors(self.index, publish=False)
+            self.assertEqual(old, state(self.s.db))
+            self.assertEqual(before, snapshot())
+            self.assertGreater(compact_vectors(self.index, publish=False), 0)
+            self.assertEqual(before, snapshot())
+            self.assertEqual(compact_vectors(self.index, publish=False), 0)
+            self.assertFalse((self.index / old["vector_file"]).exists())
+            self.assertEqual(
+                self.s.db.execute(
+                    "SELECT count(*) FROM vectors WHERE active=0"
+                ).fetchone()[0],
+                0,
+            )
+            self.assertEqual(
+                state(self.s.db)["vector_rows"],
+                len(
+                    set(r[0] for r in self.s.db.execute("SELECT vector_id FROM chunks"))
+                )
+                + 1,
+            )
+            self.assertTrue(
+                self.s.search("CommonModule.B.Работа", "exact", graph=False)["hits"]
+            )
+            self.assertTrue(
+                self.s.search(
+                    "test", "vector", vector=np.ones(1024), allow_api=False, graph=False
+                )["hits"]
+            )
 
     def test_matrix_prefix_is_immutable_even_when_old_text_returns(self):
         prefix = (self.index / "vectors.f32").read_bytes()

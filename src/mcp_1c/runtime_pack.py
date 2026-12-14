@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .common import file_lock
 from .neo4j import graph_lock
-from .search_index import state
+from .search_index import MATRIX_FILES, state
 from .voyage import DIMENSIONS
 
 
@@ -57,7 +57,7 @@ def inspect_index(root):
     ):
         raise ValueError("Manifest and committed index disagree")
     if (
-        info.get("vector_file") != "vectors.f32"
+        info.get("vector_file") not in MATRIX_FILES
         or not info.get("generation")
         or not info.get("graph_build_id")
     ):
@@ -83,13 +83,14 @@ def inspect_index(root):
     if not isinstance(info.get("vector_rows"), int) or info["vector_rows"] < 1:
         raise ValueError("Invalid vector count")
     length = info["vector_rows"] * DIMENSIONS * 4
-    if length <= 0 or (index / "vectors.f32").stat().st_size < length:
+    if length <= 0 or (index / info["vector_file"]).stat().st_size < length:
         raise ValueError("Incomplete matrix")
     return {
         "graph_build_id": info["graph_build_id"],
         "generation": info["generation"],
         "graph": Path(info["graph"]).as_posix(),
         "vector_bytes": length,
+        "vector_file": info["vector_file"],
     }
 
 
@@ -183,8 +184,8 @@ def pack(root, output):
                 if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                     raise ValueError("Invalid SQLite snapshot")
             with (
-                (index / "vectors.f32").open("rb") as src,
-                (dest / "vectors.f32").open("xb") as dst,
+                (index / info["vector_file"]).open("rb") as src,
+                (dest / info["vector_file"]).open("xb") as dst,
             ):
                 remaining = info["vector_bytes"]
                 while remaining:
