@@ -76,6 +76,18 @@ class Maintenance(unittest.TestCase):
         self.update.assert_not_called()
         m.discard(self.ticket)
 
+    def test_paused_calls(self):
+        from mcp_1c.mcp_server import ToolError, guarded_call
+
+        with patch.object(
+            m, "update_graph", side_effect=lambda *a, **k: guarded_call(lambda: None)
+        ):
+            self.assertEqual(m.apply(self.ticket)["state"], "failed")
+        self.assertEqual(guarded_call(lambda: 42), 42)
+        (m.directory() / "paused").touch()
+        with self.assertRaises(ToolError):
+            guarded_call(lambda: None)
+
     def test_interruption(self):
         m.save({**m.job(), "state": "running"})
         self.assertEqual(m.report()["reason"], "interrupted")
@@ -119,6 +131,11 @@ class Pipeline(unittest.TestCase):
         )
         with remote.mocked_remote():
             ticket = m.stage([str(delta)])["ticket"]
+            first = m.apply(ticket, allow_api=False)
+            self.assertEqual(first.get("reason"), "pending")
+            self.assertEqual(remote.remote["revision"], parent["build_id"])
+            self.assertEqual(m.current_summary(target)["build_id"], parent["build_id"])
+            self.assertFalse((m.directory() / "paused").exists())
             result = m.apply(ticket, allow_api=True)
             self.assertEqual(result["state"], "complete", result)
             self.assertEqual(m.report()["build"], remote.remote["revision"])
@@ -130,3 +147,62 @@ class Pipeline(unittest.TestCase):
                     "CommonModule.B.НоваяРабота", "exact", graph=False, allow_api=False
                 )["hits"]
             )
+
+
+class VersionCheck(unittest.TestCase):
+    def test_compare_release(self):
+        from contextlib import ExitStack
+
+        from mcp_1c.configuration_processing import configuration_identity
+
+        bundle = configuration_identity(
+            m.settings.assets() / "extension/source/Configuration.xml"
+        )
+        with ExitStack() as stack:
+            root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+            stack.enter_context(patch.object(m.settings, "data_dir", return_value=root))
+            stack.enter_context(
+                patch.object(
+                    m,
+                    "inspect_index",
+                    return_value={
+                        "graph_build_id": "abc",
+                        "graph": "../../knowledge/graph",
+                    },
+                )
+            )
+            stack.enter_context(patch.object(m, "parent_marker"))
+            stack.enter_context(
+                patch.object(
+                    m,
+                    "current_summary",
+                    return_value={
+                        "inputs": [
+                            {
+                                "namespace": "base",
+                                "configuration": {"Name": "Example", "Version": "1"},
+                            },
+                            {
+                                "namespace": "ext",
+                                "configuration": {**bundle, "Version": "0.2.0"},
+                            },
+                        ]
+                    },
+                )
+            )
+            live = stack.enter_context(patch("mcp_1c.live_1c.Live1C"))
+            info = {
+                "configuration": "Example",
+                "configuration_version": "1",
+                "extension_version": "0.2.0",
+            }
+            live.return_value.info.return_value = info
+            self.assertEqual(m.check_updates()["comparison"], "same")
+            info["configuration_version"] = "2"
+            self.assertEqual(m.check_updates()["comparison"], "export")
+            self.assertFalse((m.directory() / "packet").exists())
+            info.update(configuration_version="1", extension_version=bundle["Version"])
+            a = m.check_updates()
+            self.assertEqual(a["comparison"], "available")
+            self.assertEqual(a["state"], "staged")
+            self.assertEqual(a["ticket"], m.check_updates()["ticket"])

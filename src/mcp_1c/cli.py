@@ -28,6 +28,10 @@ def main(argv=None):
         help="Export compact search snapshot without Neo4j or credentials",
     )
     snapshot.add_argument("destination", type=Path)
+    commands.add_parser(
+        "check-updates",
+        help="Compare the live versions and prepare a matching bundled extension",
+    )
     stage = commands.add_parser(
         "stage-update", help="Prepare a local delta for approval"
     )
@@ -210,6 +214,12 @@ def main(argv=None):
         from . import settings
 
         settings.load(args.config)
+        if args.command == "check-updates":
+            from .maintenance import check_updates
+
+            os.umask(0o077)
+            print(json.dumps(check_updates()))
+            return 0
         if args.command in {
             "stage-update",
             "apply-update",

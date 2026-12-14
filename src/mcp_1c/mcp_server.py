@@ -1,6 +1,7 @@
 """Minimal stdio MCP adapter for the existing knowledge search."""
 
 from . import settings
+from .common import file_lock
 import asyncio
 import hashlib
 import time
@@ -80,6 +81,16 @@ def _agent_search_result(value):
         "ambiguous_exact": value.get("ambiguous_exact", False),
         "exact_truncated": value.get("exact_truncated", False),
     }
+
+
+def guarded_call(fn):
+    work = settings.data_dir() / "runtime/maintenance"
+    if (work / "paused").exists():
+        raise ToolError("1C knowledge maintenance in progress")
+    with file_lock(work / "calls.lock", exclusive=False, label="1C maintenance"):
+        if (work / "paused").exists():
+            raise ToolError("1C knowledge maintenance in progress")
+        return fn()
 
 
 class Backend:
@@ -162,7 +173,9 @@ class Backend:
             executor = (
                 self.bsl_executor if method == "execute_1c" else self.live_executor
             )
-            return await asyncio.get_running_loop().run_in_executor(executor, live_call)
+            return await asyncio.get_running_loop().run_in_executor(
+                executor, guarded_call, live_call
+            )
 
         def knowledge_call():
             target = settings.index_path() if self.dynamic_index else self.index
@@ -181,7 +194,7 @@ class Backend:
 
         try:
             return await asyncio.get_running_loop().run_in_executor(
-                self.executor, knowledge_call
+                self.executor, guarded_call, knowledge_call
             )
         except (ValueError, KeyError, QueryEmbeddingUnavailable) as exc:
             raise ToolError(str(exc)) from None

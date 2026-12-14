@@ -3,7 +3,7 @@
 Search indexing is a separate stage. No network calls unless explicitly enabled.
 """
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 import json
 from pathlib import Path
 import re
@@ -243,12 +243,12 @@ def add_reference(db, directory):
     )
 
 
-def stage(db, graph, mode, reference=None):
+def stage(db, graph, mode, reference=None, *, preview=None):
     started = time.perf_counter()
-    with graph_lock():
+    with graph_lock() if preview is None else nullcontext():
         if (settings.data_dir() / "runtime/neo4j-publication.json").exists():
             raise ValueError("Recover unfinished graph publication before embedding")
-        source, summary = graph_snapshot(graph)
+        source, summary = graph_snapshot(graph) if preview is None else preview
         try:
             prior = meta(db, "current")
             identity = graph_identity(summary)
@@ -280,6 +280,13 @@ def stage(db, graph, mode, reference=None):
                 if info["reference"]:
                     saved = info["reference"]
                     reference_db = Path(saved["directory"]) / "corpus.sqlite"
+                    local = settings.data_dir() / "knowledge/reference/corpus.sqlite"
+                    if not reference_db.exists() and local.is_file():
+                        if file_hash(local) != saved.get("database_sha256"):
+                            raise ValueError("Reference snapshot differs")
+                        reference_db = local
+                        saved["directory"] = str(local.parent)
+                        saved["database_mtime_ns"] = local.stat().st_mtime_ns
                     if (
                         file_hash(reference_db.parent / "summary.json")
                         != saved["summary_sha256"]
@@ -376,7 +383,8 @@ def stage(db, graph, mode, reference=None):
             db.rollback()
             raise
         finally:
-            source.close()
+            if preview is None:
+                source.close()
 
 
 def cache_connection(path):
@@ -707,7 +715,8 @@ def embed_graph(
         pending = meta(db, "pending")
         if pending:
             if (
-                pending["graph"] != str(graph)
+                pending["graph_build_id"] != current_summary(graph)["build_id"]
+                or pending["graph"] != str(graph)
                 or not profile_matches(pending["profile"])
                 or pending["mode"] != mode
                 or reference

@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<ConfigDumpInfo xmlns="http://v8.1c.ru/8.3/xcf/dumpinfo" xmlns:xen="http://v8.1c.ru/8.3/xcf/enums" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" format="Hierarchical" version="2.20">
+	<ConfigVersions>
+		<Metadata name="Configuration.AgentReadHTTP" id="fed564a5-63f5-4f00-bdbf-78472eb9cecf" configVersion="d991408358855f27a553aea67bee1a8c36de97d1"/>
+		<Metadata name="HTTPService.AgRead_HTTP" id="0e6e9b77-c2f9-4e1a-a0ea-c22a33f6ee26" configVersion="5a757d99b241f42e6377f2e1d2eec228beb201a1">
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.Query" id="1c5740b5-3fef-44fe-9a38-db51ec413a70"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.Info.Method.GET" id="4c14ad30-4270-4a03-b5be-603c483beab5"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.ExecuteBSL" id="5089b37d-b5ca-569a-83ba-91ec2ae92ee7"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.Query.Method.POST" id="5f8319c2-f0ce-4a4f-ba50-d11c9b246f46"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.ExecuteBSL.Method.POST" id="64636821-b75d-505e-9612-1b66bc7e2665"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.OperationStatus" id="6cfdb0f3-ecba-5378-ae63-27ad8f78e196"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.OperationStatus.Method.GET" id="9120077d-9c08-5b69-8eb9-25ebc652bfa8"/>
+			<Metadata name="HTTPService.AgRead_HTTP.URLTemplate.Info" id="e90aba9d-0ef1-4133-aeec-cbe9078c9ab6"/>
+		</Metadata>
+		<Metadata name="HTTPService.AgRead_HTTP.Module" id="0e6e9b77-c2f9-4e1a-a0ea-c22a33f6ee26.0" configVersion="267ff4b5a0eb416e3cd99ba182955d3920f70775"/>
+		<Metadata name="InformationRegister.AgRead_Операции" id="1b483727-b457-5aa4-8a21-56b219bb1c03" configVersion="b48ecb0476523c09b0e3eb6d40383ae7dd3a355b">
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.Завершение" id="0cdfe7d5-efad-5c20-b1b4-96cfd3b49205"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.ХешЗапроса" id="1f1c67dd-17cb-5336-b89b-194052196f78"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.Начало" id="3c3411fa-c5e1-559a-aed1-d63ed664f33b"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.ХешКода" id="4099e5ba-5dc1-5da7-b188-0ec4bca7f3f6"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Dimension.Пользователь" id="6c8f03c9-8a1c-51d6-ad12-df8c274d411c"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.Режим" id="732fe6eb-bc28-588b-80cb-ff3fbe565bcb"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.Состояние" id="77d72fbc-22d6-5876-8c27-883a2306682d"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Dimension.Операция" id="bc695f75-b1e9-5139-82aa-60baebba44b8"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.Ошибка" id="bd511603-d4a9-5dbf-8a8f-77d8d41d203c"/>
+			<Metadata name="InformationRegister.AgRead_Операции.Resource.РезультатJSON" id="ef745d96-516a-5fdc-b76a-1af544a6f711"/>
+		</Metadata>
+		<Metadata name="Role.AgRead_ИспользованиеСервиса" id="6b061602-fab6-44ab-a678-a4f53b749371" configVersion="d1ffff59cb4481498bf9bdcdc4b2689d9bee0666"/>
+		<Metadata name="Role.AgRead_ИспользованиеСервиса.Rights" id="6b061602-fab6-44ab-a678-a4f53b749371.0" configVersion="adb7d86bbda4f4fa08bc977230187ebfe3748973"/>
+		<Metadata name="SessionParameter.AgRead_Пользователь" id="f7d48aa5-66eb-5ee4-9363-3910be976daa" configVersion="05380fc440133ef091f2adeb6d3daca0dcadc259"/>
+	</ConfigVersions>
+</ConfigDumpInfo>

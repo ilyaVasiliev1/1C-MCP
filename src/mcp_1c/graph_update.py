@@ -282,7 +282,75 @@ def _binding(db, project, ns, path, record):
     return row[0]
 
 
-def initialize(active, directory=None):
+def _source_records(parsed, ns, retained):
+    if retained is not None:
+        for path, sha, category, status, size, blob in retained.execute(
+            "SELECT path,sha,category,status,size,data FROM inc_files WHERE ns=? ORDER BY path",
+            (ns,),
+        ):
+            yield (
+                {
+                    "path": path,
+                    "sha256": sha,
+                    "category": category,
+                    "status": status,
+                    "size": size,
+                },
+                blob,
+            )
+        return
+    parsed = Path(parsed)
+    for line in (parsed / "manifest.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        yield (
+            row,
+            (parsed / row["artifact"]).read_bytes() if row.get("artifact") else None,
+        )
+
+
+def rebuild_registry(source, destination):
+    """Rebuild dependency indices from retained parse records in a separate snapshot."""
+    source = Path(source).resolve()
+    destination = Path(destination).resolve()
+    if destination.exists() or destination.is_relative_to(source):
+        raise ValueError("Choose a new directory outside the graph")
+    summary = json.loads((source / "summary.json").read_text())
+    with closing(
+        sqlite3.connect((source / "staging.sqlite").as_uri() + "?mode=ro", uri=True)
+    ) as prior:
+        prior.execute("BEGIN")
+        if prior.execute("SELECT key,value FROM inc_state ORDER BY key").fetchall() != [
+            ("format", "1")
+        ]:
+            raise ValueError("Only a clean version-one registry can be converted")
+        spaces = {item["namespace"]: None for item in summary["inputs"]}
+        if {r[0] for r in prior.execute("SELECT DISTINCT ns FROM inc_files")} != set(
+            spaces
+        ):
+            raise ValueError("Missing inputs")
+        destination.mkdir(mode=0o700)
+        with closing(sqlite3.connect(destination / "staging.sqlite")) as db:
+            prior.backup(db)
+            db.execute("DELETE FROM inc_state")
+            db.commit()
+        shutil.copyfile(source / "summary.json", destination / "summary.json")
+        result = initialize(
+            {
+                "graph": str(destination),
+                "project": summary["project"],
+                "parsed": spaces,
+            },
+            retained=prior,
+        )
+        with closing(sqlite3.connect(destination / "staging.sqlite")) as db:
+            if result["files"] != prior.execute(
+                "SELECT count(*) FROM inc_files"
+            ).fetchone()[0] or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                raise ValueError("Rebuilt registry is incomplete")
+        return result
+
+
+def initialize(active, directory=None, *, retained=None):
     """One-time dependency-index creation; no graph reconstruction or API."""
     source = Path(active["graph"]).resolve()
     directory = Path(directory).resolve() if directory is not None else source
@@ -332,14 +400,7 @@ def initialize(active, directory=None):
         )
     total = 0
     for ns, parsed in active["parsed"].items():
-        parsed = Path(parsed)
-        for line in (
-            (parsed / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-        ):
-            row = json.loads(line)
-            blob = (
-                (parsed / row["artifact"]).read_bytes() if row.get("artifact") else None
-            )
+        for row, blob in _source_records(parsed, ns, retained):
             db.execute(
                 "INSERT INTO inc_files VALUES (?,?,?,?,?,?,?)",
                 (
@@ -965,13 +1026,27 @@ def _delete_file_edges(db, scope):
 
 
 def apply_graph_patch(
-    graph, deltas, removed_files=None, *, commit=True, before_commit=None, revision=None
+    graph,
+    deltas,
+    removed_files=None,
+    *,
+    commit=True,
+    before_commit=None,
+    revision=None,
+    prepare=None,
 ):
     """Update only changed graph facts atomically; failure rolls back local changes."""
     with closing(sqlite3.connect(Path(graph) / "staging.sqlite")) as db:
         try:
             return _apply_graph_patch(
-                db, graph, deltas, removed_files, commit, before_commit, revision
+                db,
+                graph,
+                deltas,
+                removed_files,
+                commit,
+                before_commit,
+                revision,
+                prepare,
             )
         except BaseException:
             db.rollback()
@@ -986,6 +1061,7 @@ def _apply_graph_patch(
     commit=True,
     before_commit=None,
     revision=None,
+    prepare=None,
 ):
     """Apply XML/BSL changes to the indexed local graph; never run a full builder."""
     graph = Path(graph)
@@ -1549,6 +1625,12 @@ def _apply_graph_patch(
     if revision:
         record_patch(db, revision["build_id"], summary["build_id"], patch)
         updated = json.loads(json_text(summary))
+        for item in updated.get("inputs", []):
+            namespace = item["namespace"]
+            if namespace in deltas:
+                descriptor = Path(deltas[namespace]) / "Configuration.xml"
+                if descriptor.is_file():
+                    item["configuration"] = configuration_identity(descriptor)
         for table, counter_key, total_key, index in [
             ("nodes", "node_kinds", "nodes", 2),
             ("edges", "relationship_types", "relationships", 3),
@@ -1583,6 +1665,8 @@ def _apply_graph_patch(
         db.execute("INSERT OR REPLACE INTO inc_state VALUES ('unpublished','false')")
         result["summary"] = updated
     if commit:
+        if prepare:
+            prepare(db, updated)
         if before_commit:
             before_commit(patch, result)
         elif not revision:

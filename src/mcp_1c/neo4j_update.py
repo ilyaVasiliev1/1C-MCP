@@ -433,7 +433,9 @@ def recover_update():
         return recover_update_locked()
 
 
-def update_graph(graph, deltas, removed_files=(), *, maintenance_ticket=None):
+def update_graph(
+    graph, deltas, removed_files=(), *, maintenance_ticket=None, prepare=None
+):
     graph = Path(graph).expanduser().resolve()
     journal, work, _ = paths()
     started = time.perf_counter()
@@ -548,6 +550,7 @@ def update_graph(graph, deltas, removed_files=(), *, maintenance_ticket=None):
                 removed,
                 revision={"build_id": new_revision, "publication_id": publication},
                 before_commit=publish,
+                prepare=prepare,
             )
             if result["unchanged"]:
                 shutil.rmtree(work)

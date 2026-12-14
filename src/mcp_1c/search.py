@@ -173,6 +173,9 @@ class Search:
         if not info or not info.get("ready"):
             raise ValueError("Search index is not ready")
         graph = settings.artifact_path(self.directory, info["graph"])
+        if self.graph_db is not None and info["generation"] != self.generation:
+            self.graph_db.close()
+            self.graph_db = None
         if self.graph_db is None:
             self.graph_db = sqlite3.connect(
                 (graph / "staging.sqlite").as_uri() + "?mode=ro", uri=True
