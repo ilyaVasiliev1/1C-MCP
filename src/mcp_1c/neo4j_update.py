@@ -336,6 +336,8 @@ def finish_files(state, result):
         build_id=state["new_revision"],
         publication_id=state["publication_id"],
     )
+    if state.get("maintenance_ticket"):
+        report["maintenance_ticket"] = state["maintenance_ticket"]
     write_json_atomic(graph / "update-summary.json", report)
     # Remove the gate last. A crash at any earlier point remains recoverable.
     journal.unlink()
@@ -431,7 +433,7 @@ def recover_update():
         return recover_update_locked()
 
 
-def update_graph(graph, deltas, removed_files=()):
+def update_graph(graph, deltas, removed_files=(), *, maintenance_ticket=None):
     graph = Path(graph).expanduser().resolve()
     journal, work, _ = paths()
     started = time.perf_counter()
@@ -474,6 +476,8 @@ def update_graph(graph, deltas, removed_files=()):
             "payload_hashes": hashes,
             "removed": removed,
         }
+        if maintenance_ticket:
+            state["maintenance_ticket"] = maintenance_ticket
         tx = Transaction(timeout=int(settings.get("neo4j.update_timeout_seconds", 120)))
 
         def publish(patch, result):

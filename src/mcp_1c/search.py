@@ -759,6 +759,15 @@ class Search:
                 for h in hits
             ),
         )
+        # Keep operational ledgers separate from optional search diagnostics.
+        limit = settings.get("maintenance.search_log_limit", 10000)
+        if isinstance(limit, int) and limit > 0 and sid % min(100, limit) == 0:
+            cutoff = self.log.execute(
+                "SELECT id FROM searches ORDER BY id DESC LIMIT 1 OFFSET ?", (limit,)
+            ).fetchone()
+            if cutoff:
+                self.log.execute("DELETE FROM hits WHERE search_id<=?", cutoff)
+                self.log.execute("DELETE FROM searches WHERE id<=?", cutoff)
         self.log.commit()
         exact_returned = sum("exact" in h["channels"] for h in hits)
         return {

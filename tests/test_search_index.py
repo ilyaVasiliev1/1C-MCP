@@ -161,6 +161,19 @@ class SearchIndexTests(unittest.TestCase):
         self.assertIn("Процедура", self.s.read(hit["node_id"])["text"])
         self.assertEqual(self.s.sources, {})
 
+    def test_retention_keeps_recent_results_only(self):
+        with patch.dict(settings._VALUES, {"maintenance": {"search_log_limit": 2}}):
+            for _ in range(4):
+                self.s.search("CommonModule.B.Работа", "exact", graph=False)
+        self.assertEqual(
+            self.s.log.execute("SELECT COUNT(*) FROM searches").fetchone()[0], 2
+        )
+        self.assertFalse(
+            self.s.log.execute(
+                "SELECT 1 FROM hits WHERE search_id NOT IN (SELECT id FROM searches)"
+            ).fetchone()
+        )
+
     def test_literal_names_are_not_truncated_as_platform_types(self):
         self.assertEqual(identifier("GetObject"), "getobject")
         self.assertNotEqual(identifier("GetObject"), identifier("Get"))

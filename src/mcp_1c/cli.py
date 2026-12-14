@@ -5,10 +5,10 @@ import getpass
 import json
 import os
 import re
-from pathlib import Path
 import shutil
 import sqlite3
 import sys
+from pathlib import Path
 
 
 def main(argv=None):
@@ -17,6 +17,29 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="Start the MCP server over stdio")
     commands.add_parser("check", help="Check the configured user and a read query")
+    storage = commands.add_parser(
+        "storage-status", help="Inspect published search and logical file sizes"
+    )
+    storage.add_argument(
+        "--neo4j-dir", type=Path, help="Separate Neo4j root (data and logs)"
+    )
+    snapshot = commands.add_parser(
+        "pack-reader",
+        help="Export compact search snapshot without Neo4j or credentials",
+    )
+    snapshot.add_argument("destination", type=Path)
+    stage = commands.add_parser(
+        "stage-update", help="Prepare a local delta for approval"
+    )
+    stage.add_argument("--delta", action="append", required=True)
+    stage.add_argument("--remove", action="append", default=[])
+    commands.add_parser("update-status", help="Inspect the pending packet and disk")
+    apply = commands.add_parser("apply-update", help="Run or resume an approved packet")
+    apply.add_argument("ticket")
+    apply.add_argument("--allow-api", action="store_true")
+    commands.add_parser("discard-update", help="Drop an unstarted packet").add_argument(
+        "ticket"
+    )
     connect = commands.add_parser("connect", help="Save the 1C HTTP connection")
     connect.add_argument("--url", required=True)
     connect.add_argument("--username", required=True)
@@ -187,6 +210,48 @@ def main(argv=None):
         from . import settings
 
         settings.load(args.config)
+        if args.command in {
+            "stage-update",
+            "apply-update",
+            "update-status",
+            "discard-update",
+        }:
+            from . import maintenance
+
+            os.umask(0o077)
+            if args.command == "stage-update":
+                maintenance.stage(args.delta, args.remove)
+            elif args.command == "apply-update":
+                maintenance.apply(args.ticket, args.allow_api)
+            elif args.command == "discard-update":
+                maintenance.discard(args.ticket)
+            report = maintenance.report(measure=True)
+            print(json.dumps(report))
+            return 2 if report["state"] in {"failed", "inconsistent", "recovery"} else 0
+        if (settings.data_dir() / "reader-only.json").exists() and args.command in {
+            "build-graph",
+            "update-graph",
+            "import-graph",
+            "recover-graph",
+            "parse-reference",
+            "parse-configuration",
+            "embed-graph",
+            "index-knowledge",
+            "export-config",
+        }:
+            raise ValueError("Reader snapshot: run maintenance on the builder")
+        if args.command in {"storage-status", "pack-reader"}:
+            from .runtime_pack import pack, status
+
+            os.umask(0o077)
+            root = settings.data_dir()
+            result = (
+                status(root, args.neo4j_dir)
+                if args.command == "storage-status"
+                else pack(root, args.destination)
+            )
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         if args.command == "index-knowledge":
             from .search_index import build_index
 
@@ -273,7 +338,7 @@ def main(argv=None):
             "check-export",
             "export-config",
         }:
-            from .configuration_export import discover_bases, select_base, Exporter
+            from .configuration_export import Exporter, discover_bases, select_base
 
             os.umask(0o077)
             if args.command == "list-bases":
@@ -430,7 +495,7 @@ def main(argv=None):
             result = {"created": str(target)}
         print(json.dumps(result, ensure_ascii=False))
         return 0
-    except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+    except (ValueError, OSError, RuntimeError, sqlite3.Error, KeyError) as exc:
         print(
             json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),
             file=sys.stderr,

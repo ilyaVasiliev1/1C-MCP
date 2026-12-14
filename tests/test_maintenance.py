@@ -1,0 +1,132 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from mcp_1c import maintenance as m
+
+
+class Maintenance(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "data"
+        self.root.mkdir()
+        self.src = self.root.parent / "delta"
+        self.src.mkdir()
+        (self.src / "a.xml").write_text("a")
+        self.build = "a"
+
+        def mock(target, **kwargs):
+            p = patch.object(m, target, **kwargs)
+            self.addCleanup(p.stop)
+            return p.start()
+
+        p = patch.object(m.settings, "data_dir", return_value=self.root)
+        p.start()
+        self.addCleanup(p.stop)
+        mock(
+            "inspect_index",
+            side_effect=lambda root: {
+                "graph_build_id": self.build,
+                "graph": "../../knowledge/graph",
+            },
+        )
+        mock("parent_marker")
+        mock("current_summary", side_effect=lambda graph: {"build_id": self.build})
+
+        def update(*args, **kwargs):
+            self.build = "b"
+            return {"success": True}
+
+        self.update = mock("update_graph", side_effect=update)
+        self.embed = mock("embed_graph", return_value={"success": True})
+        self.index = mock("build_index", return_value={"success": True})
+        self.ticket = m.stage([str(self.src)])["ticket"]
+
+    def test_resume_and_repeat(self):
+        self.embed.return_value = {"success": False, "pending": True}
+        self.assertEqual(m.apply(self.ticket)["reason"], "pending")
+        self.index.assert_not_called()
+        self.embed.return_value = {"success": True}
+        for _ in range(2):
+            self.assertEqual(m.apply(self.ticket)["state"], "complete")
+        self.update.assert_called_once()
+        self.index.assert_called_once()
+        self.assertFalse((m.directory() / "packet").exists())
+        self.assertTrue((self.src / "a.xml").exists())
+
+    def test_invalid_packet(self):
+        (m.directory() / "packet/base/a.xml").write_text("changed")
+        self.assertEqual(m.apply(self.ticket)["reason"], "invalid")
+        self.update.assert_not_called()
+
+    def test_disk(self):
+        with patch.object(m, "space", side_effect=BufferError):
+            self.assertEqual(m.apply(self.ticket)["reason"], "space")
+        self.update.assert_not_called()
+
+    def test_stale(self):
+        with self.assertRaises(ValueError):
+            m.apply("x")
+        with self.assertRaises(ValueError):
+            m.stage([str(self.src)])
+        self.build = "c"
+        self.assertEqual(m.apply(self.ticket)["reason"], "mismatch")
+        self.update.assert_not_called()
+        m.discard(self.ticket)
+
+    def test_interruption(self):
+        m.save({**m.job(), "state": "running"})
+        self.assertEqual(m.report()["reason"], "interrupted")
+        (self.root / "runtime/neo4j-publication.json").write_text("{}")
+        self.assertEqual(m.report()["state"], "recovery")
+        with self.assertRaises(ValueError):
+            m.apply(self.ticket)
+
+
+class Pipeline(unittest.TestCase):
+    def test_graph_to_updated_reader(self):
+        import test_embeddings
+        import test_neo4j_update
+
+        from mcp_1c.search import Search
+
+        f = test_embeddings.EmbeddingTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        root = m.settings.data_dir()
+        target = root / "processing/graph"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        f.graph.rename(target)
+        f.graph = target
+        f.output = root / "processing/embeddings"
+        self.assertTrue(f.embed()["success"])
+        self.assertTrue(m.build_index(f.output, graph=target, publish=True)["success"])
+        parent = m.current_summary(target)
+        remote = test_neo4j_update.PublicationTests()
+        remote.remote = {
+            "project": parent["project"],
+            "revision": parent["build_id"],
+            "build_id": parent["build_id"],
+            "publication_id": None,
+        }
+        delta = f.root / "changes"
+        f.helper.write(
+            delta,
+            "CommonModules/B/Ext/Module.bsl",
+            "Процедура НоваяРабота() Экспорт\nКонецПроцедуры\n",
+        )
+        with remote.mocked_remote():
+            ticket = m.stage([str(delta)])["ticket"]
+            result = m.apply(ticket, allow_api=True)
+            self.assertEqual(result["state"], "complete", result)
+            self.assertEqual(m.report()["build"], remote.remote["revision"])
+            self.assertNotEqual(m.report()["build"], parent["build_id"])
+            search = Search(m.settings.index_path())
+            self.addCleanup(search.close)
+            self.assertTrue(
+                search.search(
+                    "CommonModule.B.НоваяРабота", "exact", graph=False, allow_api=False
+                )["hits"]
+            )
