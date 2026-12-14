@@ -24,7 +24,9 @@ def document_model():
     return model
 
 
-def embed(texts, input_type, encoding="base64", max_attempts=3):
+def embed(
+    texts, input_type, encoding="base64", max_attempts=3, *, timeout_seconds=None
+):
     if not settings.embedding_allowed(input_type):
         raise RuntimeError("Voyage API disabled in project config")
     if input_type not in {"query", "document"} or not texts or len(texts) > 1000:
@@ -51,8 +53,15 @@ def embed(texts, input_type, encoding="base64", max_attempts=3):
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
     )
     started = time.perf_counter()
-    timeout=60 if input_type=='document' else float(settings.get('voyage.query_timeout_seconds',8))
-    if not 0<timeout<=60:raise ValueError('Invalid Voyage timeout')
+    timeout = (
+        60
+        if input_type == "document"
+        else float(settings.get("voyage.query_timeout_seconds", 8))
+    )
+    if timeout_seconds is not None:
+        timeout = min(timeout, timeout_seconds)
+    if not 0 < timeout <= 60:
+        raise ValueError("Invalid Voyage timeout")
     for attempt in range(max_attempts):
         try:
             with urlopen(request, timeout=timeout) as response:

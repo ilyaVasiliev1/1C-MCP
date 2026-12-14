@@ -1,6 +1,7 @@
 """Minimal stdio MCP adapter for the existing knowledge search."""
 
 from . import settings
+from .availability import queries
 from .common import file_lock
 import asyncio
 import hashlib
@@ -190,6 +191,18 @@ class Backend:
                     self.search.close()
                 self.search = replacement
                 self.index = target
+            if (
+                method == "search"
+                and kwargs.get("mode", "hybrid") == "hybrid"
+                and kwargs.get("allow_api", True)
+            ):
+                kwargs["allow_api"] = queries.allowed()
+                result = self.search.search(*args, **kwargs)
+                if kwargs["allow_api"] and result.get("query_embedding", {}).get(
+                    "api_request"
+                ):
+                    queries.record(True)
+                return result
             return getattr(self.search, method)(*args, **kwargs)
 
         try:
@@ -217,6 +230,7 @@ class Backend:
 
 
 def create_server(index=None, connection=None):
+    queries.start()
     dynamic_index = index is None
     index = Path(index if index is not None else settings.index_path()).resolve()
     connection = Path(

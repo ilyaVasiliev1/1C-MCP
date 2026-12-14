@@ -218,7 +218,9 @@ def main(argv=None):
             from .maintenance import check_updates
 
             os.umask(0o077)
-            print(json.dumps(check_updates()))
+            from .availability import documents
+
+            print(json.dumps({**check_updates(), "voyage": documents(force=True)}))
             return 0
         if args.command in {
             "stage-update",
@@ -232,6 +234,26 @@ def main(argv=None):
             if args.command == "stage-update":
                 maintenance.stage(args.delta, args.remove)
             elif args.command == "apply-update":
+                from .availability import documents
+
+                current = maintenance.job()
+                if (
+                    current.get("ticket") == args.ticket
+                    and current.get("state") != "complete"
+                    and current.get("phase") in {"check", "graph", "embeddings"}
+                ):
+                    health = documents(force=True) if args.allow_api else "disabled"
+                    if health != "available":
+                        print(
+                            json.dumps(
+                                {
+                                    **maintenance.report(),
+                                    "voyage": health,
+                                    "blocked": True,
+                                }
+                            )
+                        )
+                        return 2
                 maintenance.apply(args.ticket, args.allow_api)
             elif args.command == "discard-update":
                 maintenance.discard(args.ticket)

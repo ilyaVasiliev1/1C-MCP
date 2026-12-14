@@ -653,11 +653,18 @@ class Search:
                         "Vector index is not configured; exact/text search is available"
                     )
                 if vector is None:
+                    if not allow_api:
+                        raise QueryEmbeddingUnavailable("Local exact and text search")
                     if self.encoder is None:
                         self.encoder = QueryEncoder(self.directory)
                     vector, api = self.encoder.encode(query, allow_api)
                 channels["vector"] = self._vector(vector, where, args, candidate_limit)
             except QueryEmbeddingUnavailable as exc:
+                if mode == "hybrid" and allow_api and vector is None:
+                    from .availability import queries
+
+                    queries.record(False)
+                    allow_api = False
                 if mode == "vector":
                     raise
                 warnings.append(str(exc))
