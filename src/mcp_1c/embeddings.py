@@ -515,7 +515,9 @@ def dispatch(db, texts, keys, budget, baseline):
     except Exception as exc:
         db.rollback()
         code = re.search(r"Voyage HTTP (\d{3})", str(exc))
-        rejected = bool(code and int(code[1]) in {400, 401, 403, 404, 413, 422, 429})
+        rejected = voyage.local_enabled() or bool(
+            code and int(code[1]) in {400, 401, 403, 404, 413, 422, 429}
+        )
         db.execute(
             "UPDATE attempts SET state=?,error=? WHERE id=?",
             (
