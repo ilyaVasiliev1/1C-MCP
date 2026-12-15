@@ -418,6 +418,10 @@ def cache_connection(path):
     elif not legacy_profile:
         cache.close()
         raise ValueError("Legacy cache requires its directory with summary.json")
+    if "meta" in tables:
+        from .shared_storage import shared_views
+
+        shared_views(cache, path.parent)
     return cache
 
 

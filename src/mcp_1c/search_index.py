@@ -314,7 +314,11 @@ def build_index(embeddings, *, output=None, graph=None, mode="full", publish=Fal
             )
         ) as source,
     ):
+        from .shared_storage import shared_views
+
         source.execute("BEGIN")
+        if mode == "full" or output != embeddings.parent / "search":
+            shared_views(source, embeddings)
         info = embedding_meta(source, "current")
         if not info:
             raise ValueError("Finish document embeddings before building search")

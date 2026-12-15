@@ -100,6 +100,12 @@ class Maintenance(unittest.TestCase):
 
 class Pipeline(unittest.TestCase):
     def test_graph_to_updated_reader(self):
+        self.pipeline(False)
+
+    def test_shared_to_updated_reader(self):
+        self.pipeline(True)
+
+    def pipeline(self, shared):
         import test_embeddings
         import test_neo4j_update
 
@@ -116,6 +122,55 @@ class Pipeline(unittest.TestCase):
         f.output = root / "processing/embeddings"
         self.assertTrue(f.embed()["success"])
         self.assertTrue(m.build_index(f.output, graph=target, publish=True)["success"])
+        import sqlite3
+        from contextlib import closing
+
+        from mcp_1c.embeddings import cache_connection
+        from mcp_1c.shared_storage import normalize_edges, share, shared_views
+
+        def verify():
+            with closing(
+                sqlite3.connect(f.output / "embeddings.sqlite", uri=True)
+            ) as db:
+                self.assertEqual(
+                    db.execute(
+                        "SELECT COUNT(*) FROM vectors WHERE length(vector)>0"
+                    ).fetchone()[0],
+                    0,
+                )
+                shared_views(db, f.output)
+                self.assertEqual(
+                    db.execute(
+                        "SELECT COUNT(*) FROM vectors WHERE length(vector)!=4096"
+                    ).fetchone()[0],
+                    0,
+                )
+                self.assertEqual(
+                    db.execute(
+                        "SELECT COUNT(*) FROM documents WHERE text IS NULL"
+                    ).fetchone()[0],
+                    0,
+                )
+                self.assertEqual(
+                    db.execute(
+                        "SELECT COUNT(*) FROM fragments WHERE embedding_input IS NULL"
+                    ).fetchone()[0],
+                    0,
+                )
+            with closing(cache_connection(f.output)) as db:
+                self.assertEqual(
+                    len(db.execute("SELECT vector FROM vectors LIMIT 1").fetchone()[0]),
+                    4096,
+                )
+
+        if shared:
+            with closing(sqlite3.connect(target / "staging.sqlite")) as db:
+                normalize_edges(db)
+            with closing(
+                sqlite3.connect(f.output / "embeddings.sqlite", uri=True)
+            ) as db:
+                share(db, m.settings.index_path(), initial=True)
+            verify()
         parent = m.current_summary(target)
         remote = test_neo4j_update.PublicationTests()
         remote.remote = {
@@ -139,6 +194,24 @@ class Pipeline(unittest.TestCase):
             self.assertFalse((m.directory() / "paused").exists())
             result = m.apply(ticket, allow_api=True)
             self.assertEqual(result["state"], "complete", result)
+            if shared:
+                verify()
+                copy = root / "rebuilt"
+                self.assertTrue(
+                    m.build_index(f.output, graph=target, output=copy, mode="full")[
+                        "success"
+                    ]
+                )
+                oracle = Search(copy)
+                self.addCleanup(oracle.close)
+                self.assertTrue(
+                    oracle.search(
+                        "CommonModule.B.НоваяРабота",
+                        "exact",
+                        graph=False,
+                        allow_api=False,
+                    )["hits"]
+                )
             self.assertEqual(m.report()["build"], remote.remote["revision"])
             self.assertNotEqual(m.report()["build"], parent["build_id"])
             search = Search(m.settings.index_path())

@@ -152,13 +152,19 @@ def _schema(db):
       CREATE TABLE IF NOT EXISTS inc_terms(ns TEXT,path TEXT,kind TEXT,term TEXT,PRIMARY KEY(ns,path,kind,term));
       CREATE INDEX IF NOT EXISTS inc_term_lookup ON inc_terms(ns,kind,term);
       CREATE TABLE IF NOT EXISTS inc_edge_files(edge_id TEXT,ns TEXT,path TEXT,PRIMARY KEY(edge_id,ns,path));
-      CREATE INDEX IF NOT EXISTS inc_edge_file ON inc_edge_files(ns,path);
+
       CREATE TABLE IF NOT EXISTS inc_failures(ns TEXT,path TEXT,node_id TEXT,kind TEXT,target TEXT,reason TEXT,excluded INTEGER);
       CREATE INDEX IF NOT EXISTS inc_failure_file ON inc_failures(ns,path);
       CREATE INDEX IF NOT EXISTS inc_failure_node ON inc_failures(node_id);
       CREATE TABLE IF NOT EXISTS inc_state(key TEXT PRIMARY KEY,value TEXT);
       CREATE TABLE IF NOT EXISTS inc_file_versions(ns TEXT,path TEXT,owner_id TEXT,version_id TEXT,PRIMARY KEY(ns,path));
     """)
+    if db.execute(
+        "SELECT type FROM sqlite_master WHERE name='inc_edge_files'"
+    ).fetchone() == ("table",):
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS inc_edge_file ON inc_edge_files(ns,path)"
+        )
     if "name_norm" not in {r[1] for r in db.execute("PRAGMA table_info(inc_defs)")}:
         db.execute("ALTER TABLE inc_defs ADD COLUMN name_norm TEXT")
         missing = db.execute(

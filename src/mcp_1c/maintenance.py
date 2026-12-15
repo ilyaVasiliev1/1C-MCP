@@ -365,6 +365,9 @@ def _apply(ticket, allow_api=False):
                 if inspect_index(root)["graph_build_id"] != data["target"]:
                     return fail("mismatch")
                 parent_marker(current_summary(graph))
+                from .shared_storage import finish_shared
+
+                finish_shared(root)
                 if keys := os.getenv("ONEC_READER_KEYS"):
                     refresh_keys(graph, data["target"], keys)
                 phase("cleanup")
