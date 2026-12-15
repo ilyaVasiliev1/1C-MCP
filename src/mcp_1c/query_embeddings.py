@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from . import settings
+from . import settings, voyage
 from .common import digest, json_text
 from .search_common import normalized
 from .voyage import MODEL, DIMENSIONS, embed
@@ -21,6 +21,11 @@ class QueryEncoder:
         manifest = json.loads(
             (self.index / "manifest.json").read_text(encoding="utf-8")
         )
+        self.local = voyage.local_enabled()
+        self.full = self.db = None
+        if self.local:
+            self.budget = 0
+            return
         manifest["embeddings"] = str(
             settings.artifact_path(self.index, manifest["embeddings"])
         )
@@ -60,6 +65,8 @@ class QueryEncoder:
         self.db.commit()
 
     def remaining(self):
+        if self.local:
+            return 2**63 - 1
         used = (
             self.full.execute(
                 "SELECT COALESCE(SUM(CASE WHEN state='done' THEN tokens WHEN state IN ('unknown','inflight') THEN reservation ELSE 0 END),0) FROM attempts"
@@ -101,6 +108,26 @@ class QueryEncoder:
             raise QueryEmbeddingUnavailable(
                 "Voyage API is disabled; no tokens reserved"
             )
+        if self.local:
+            try:
+                vectors, usage = embed(texts, input_type, max_attempts=1)
+            except Exception:
+                raise QueryEmbeddingUnavailable(
+                    "Private embedding unavailable"
+                ) from None
+            if len(vectors) != len(texts):
+                raise QueryEmbeddingUnavailable(
+                    "Private embedding response size mismatch"
+                )
+            return [normalized(v) for v in vectors], {
+                "api_request": False,
+                "api_tokens": 0,
+                "local_tokens": usage["tokens"],
+                "model": usage["model"],
+                "seconds": usage["seconds"],
+                "expected_paid_spend_usd": 0,
+                "list_price_usd": 0,
+            }
         key = digest(json_text([MODEL, DIMENSIONS, input_type, texts]).encode())
         self.db.execute("BEGIN IMMEDIATE")
         if self.remaining() < reservation:
@@ -149,6 +176,7 @@ class QueryEncoder:
             ) from None
 
     def close(self):
-        self.db.close()
+        if self.db is not None:
+            self.db.close()
         if self.full is not None:
             self.full.close()

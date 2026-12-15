@@ -1,6 +1,7 @@
 """Small observable REST client; reads a local key, never logs credentials."""
 
 from . import settings
+from pathlib import Path
 import json
 import base64
 import math
@@ -11,10 +12,23 @@ from urllib.request import Request, urlopen
 
 
 MODEL = "voyage-4-lite"
-COMPATIBLE_MODELS = {"voyage-4-lite", "voyage-4", "voyage-4-large"}
+COMPATIBLE_MODELS = {"voyage-4-lite", "voyage-4", "voyage-4-large", "voyage-4-nano"}
 DIMENSIONS = 1024
 PRICE_PER_MILLION = 0.02
-PRICES = {"voyage-4-lite": 0.02, "voyage-4": 0.06, "voyage-4-large": 0.12}
+PRICES = {
+    "voyage-4-lite": 0.02,
+    "voyage-4": 0.06,
+    "voyage-4-large": 0.12,
+    "voyage-4-nano": 0,
+}
+
+
+def local_enabled():
+    return bool(settings.get("voyage.local_url"))
+
+
+def query_model():
+    return settings.get("voyage.query_model", MODEL)
 
 
 def document_model():
@@ -35,8 +49,17 @@ def embed(
         raise ValueError("Unsupported transport encoding")
     if not 1 <= max_attempts <= 3:
         raise ValueError("Invalid attempt count")
-    key = settings.voyage_api_key()
-    model = document_model() if input_type == "document" else MODEL
+    local = local_enabled()
+    key = (
+        Path(settings.get("voyage.local_token_file")).read_text().strip()
+        if local
+        else settings.voyage_api_key()
+    )
+    model = document_model() if input_type == "document" else query_model()
+    if model == "voyage-4-nano" and not local:
+        raise ValueError("Nano requires a private endpoint")
+    if local and len(key) < 32:
+        raise ValueError("Invalid private embedding credential")
     payload = {
         "input": texts,
         "model": model,
@@ -48,7 +71,9 @@ def embed(
     if encoding == "base64":
         payload["encoding_format"] = "base64"
     request = Request(
-        "https://api.voyageai.com/v1/embeddings",
+        settings.get("voyage.local_url")
+        if local
+        else "https://api.voyageai.com/v1/embeddings",
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
     )
@@ -109,6 +134,7 @@ def embed(
         "response_bytes": len(raw_response),
         "seconds": round(time.perf_counter() - started, 6),
         "attempts": attempt + 1,
-        "list_price_usd": tokens * PRICES[model] / 1_000_000,
-        "actual_billed_usd": None,
+        "provider": "local" if local else "voyage",
+        "list_price_usd": 0 if local else tokens * PRICES[model] / 1_000_000,
+        "actual_billed_usd": 0 if local else None,
     }

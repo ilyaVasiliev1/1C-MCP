@@ -41,8 +41,36 @@ def load(path=None):
         "voyage-4-lite",
         "voyage-4",
         "voyage-4-large",
+        "voyage-4-nano",
     }:
         raise ValueError("Document model must use the compatible Voyage 4 space")
+    from urllib.parse import urlsplit
+
+    local = profile.get("local_url")
+    if local:
+        parsed = urlsplit(local)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+            or parsed.path != "/v1/embeddings"
+        ):
+            raise ValueError("Invalid private embedding endpoint")
+        if not profile.get("local_token_file"):
+            raise ValueError("Private embedding token file required")
+    if profile.get("query_model", "voyage-4-lite") not in {
+        "voyage-4-lite",
+        "voyage-4-nano",
+    }:
+        raise ValueError("Unsupported compatible query model")
+    if not local and (
+        profile.get("query_model") == "voyage-4-nano"
+        or profile.get("document_model") == "voyage-4-nano"
+    ):
+        raise ValueError("Nano requires a private local endpoint")
     onec_options()
     return _VALUES
 

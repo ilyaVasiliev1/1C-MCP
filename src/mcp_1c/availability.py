@@ -10,9 +10,9 @@ from .query_embeddings import QueryEncoder
 
 def probe(purpose):
     try:
-        if (
-            not settings.embedding_allowed(purpose)
-            or int(settings.get(f"voyage.{purpose}_token_budget", 0)) <= 0
+        if not settings.embedding_allowed(purpose) or (
+            not voyage.local_enabled()
+            and int(settings.get(f"voyage.{purpose}_token_budget", 0)) <= 0
         ):
             return "disabled"
         if purpose == "query":
@@ -20,7 +20,8 @@ def probe(purpose):
             with closing(QueryEncoder(settings.index_path())) as encoder:
                 encoder.encode("ok")
         else:
-            settings.voyage_api_key()
+            if not voyage.local_enabled():
+                settings.voyage_api_key()
             voyage.embed(["ok"], "document", max_attempts=1, timeout_seconds=2)
         return "available"
     except Exception as exc:  # noqa: BLE001 - never expose service responses or credentials
