@@ -64,6 +64,9 @@ class MCPAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             set(by_name),
             {
+                "list_reports",
+                "get_report_settings",
+                "run_report",
                 "search_sources",
                 "read_source",
                 "graph_neighbors",

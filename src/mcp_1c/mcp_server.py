@@ -258,6 +258,9 @@ def create_server(index=None, connection=None):
             "Конфигурация и справка — статические источники; фактические данные читает execute_1c_query. "
             "execute_1c выполняет BSL под пользователем 1С. Права и технические ID ведут платформа и интеграция. "
             "При unknown запись не повторять. "
+            "Для типовых отчетов используй list_reports, get_report_settings, run_report. "
+            "До запросов по остаткам уточни склад, если сотрудник не назвал его и не выбрал все склады. "
+            "При отказе доступа остановись. "
             'Дата в parameters: {"type":"date","value":"2026-01-01T00:00:00"}; '
             'ссылка: {"type":"reference","metadata":"Справочник.ИМЯ","uuid":"UUID"}.'
         ),
@@ -466,4 +469,7 @@ def create_server(index=None, connection=None):
             request_key = backend.transport_scope + ":" + str(ctx.request_id)
         return await backend.call("execute_1c", code, parameters, request_key)
 
+    from .reports import register
+
+    register(server)
     return server
