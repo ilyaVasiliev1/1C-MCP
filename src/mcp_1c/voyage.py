@@ -50,6 +50,22 @@ def embed(
     if not 1 <= max_attempts <= 3:
         raise ValueError("Invalid attempt count")
     local = local_enabled()
+    if local and len(texts) > 1:
+        vectors, usages = [], []
+        for text in texts:
+            part, usage = embed(
+                [text],
+                input_type,
+                encoding,
+                max_attempts,
+                timeout_seconds=timeout_seconds,
+            )
+            vectors.extend(part)
+            usages.append(usage)
+        summary = dict(usages[0], inputs=len(texts))
+        for key in ("tokens", "response_bytes", "seconds", "attempts"):
+            summary[key] = sum(item[key] for item in usages)
+        return vectors, summary
     key = (
         Path(settings.get("voyage.local_token_file")).read_text().strip()
         if local
@@ -79,13 +95,13 @@ def embed(
     )
     started = time.perf_counter()
     timeout = (
-        60
+        (300 if local else 60)
         if input_type == "document"
         else float(settings.get("voyage.query_timeout_seconds", 8))
     )
     if timeout_seconds is not None:
         timeout = min(timeout, timeout_seconds)
-    if not 0 < timeout <= 60:
+    if not 0 < timeout <= (300 if local and input_type == "document" else 60):
         raise ValueError("Invalid Voyage timeout")
     for attempt in range(max_attempts):
         try:

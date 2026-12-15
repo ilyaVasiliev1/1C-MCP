@@ -576,7 +576,7 @@ def obtain_vectors(db, caches, allow_api):
             (last,),
         ):
             bound = token_bound(text)
-            if batch and size + bound > 900000:
+            if batch and (voyage.local_enabled() or size + bound > 900000):
                 break
             batch.append((key, text))
             size += bound

@@ -45,6 +45,7 @@ class LocalTests(unittest.TestCase):
                 "voyage.local_url": "http://local:8080/v1/embeddings",
                 "voyage.local_token_file": str(token),
                 "voyage.query_model": "voyage-4-nano",
+                "voyage.document_model": "voyage-4-nano",
             }
 
             def response(request, timeout):
@@ -76,3 +77,9 @@ class LocalTests(unittest.TestCase):
             ):
                 _, usage = voyage.embed(["test"], "query", encoding="json")
                 self.assertEqual(usage["actual_billed_usd"], 0)
+                result, usage = voyage.embed(
+                    ["first", "second"], "document", encoding="json"
+                )
+                self.assertEqual(len(result), 2)
+                self.assertEqual(usage["tokens"], 6)
+                self.assertEqual(usage["attempts"], 2)
